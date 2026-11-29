@@ -9,7 +9,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -42,8 +41,8 @@ class PlayerController(private val context: Context) {
         .setBandwidthMeter(bandwidthMeter)
         .setLoadControl(
             DefaultLoadControl.Builder()
-                // Start after 1 s of video (default 2.5 s) and keep up to a minute ahead.
-                .setBufferDurationsMs(20_000, 60_000, 1_000, 2_000)
+                // Start after 1.5 s of video and keep up to two minutes ahead, like SmartTube.
+                .setBufferDurationsMs(30_000, 120_000, 1_500, 3_000)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
         )
@@ -91,7 +90,7 @@ class PlayerController(private val context: Context) {
         val params = trackSelector.buildUponParameters()
             .setPreferredVideoMimeTypes(MimeTypes.VIDEO_VP9, MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_H264)
             .clearOverrides()
-        if (Prefs.maxQuality > 0) params.setMaxVideoSize(Int.MAX_VALUE, Prefs.maxQuality) else params.clearVideoSizeConstraints()
+        params.clearVideoSizeConstraints()
         trackSelector.setParameters(params.build())
 
         if (r.isLive) {
@@ -109,11 +108,20 @@ class PlayerController(private val context: Context) {
             player.playWhenReady = true
             return
         }
-        playFormats(r, r.formats, startMs)
+        allFormats = r.formats
+        val pin = if (Prefs.maxQuality > 0) QualityOption(Prefs.maxQuality, 60, false, "") else null
+        playFormats(r, r.formats, startMs, pin)
     }
 
-    fun playFormats(r: Resolved, all: List<Format>, startMs: Long) {
+    private var allFormats: List<Format> = emptyList()
+
+    /**
+     * Plays [all] formats. With [pin], only the closest quality at or below it is offered,
+     * so the player never switches quality by itself (SmartTube's behaviour). Without it, Auto.
+     */
+    fun playFormats(r: Resolved, all: List<Format>, startMs: Long, pin: QualityOption? = currentPin()) {
         resolved = r
+        allFormats = all
         if (all.none { !it.isAudio }) {
             onFatalError?.invoke("No playable formats found")
             return
@@ -121,14 +129,18 @@ class PlayerController(private val context: Context) {
         val hdrOk = Prefs.preferHdr && displaySupportsHdr()
         val anyHdr = all.any { !it.isAudio && it.hdr }
         // On an HDR TV with HDR on, offer only the HDR versions so the player can't pick SDR ones.
-        val video = all.filter { !it.isAudio }.filter { if (hdrOk && anyHdr) it.hdr else !it.hdr }
+        val allVideo = all.filter { !it.isAudio }.filter { if (hdrOk && anyHdr) it.hdr else !it.hdr }
         val audio = all.filter { it.isAudio }
+        val video = if (pin == null || pin.height == 0) allVideo else pinned(allVideo, pin)
 
-        qualities = listOf(QualityOption(0, 0, false, "Auto")) + video
+        qualities = listOf(QualityOption(0, 0, false, "Auto")) + allVideo
             .distinctBy { Triple(it.height, if (it.fps > 30) 60 else 30, it.hdr) }
             .sortedWith(compareByDescending<Format> { it.height }.thenByDescending { it.fps })
             .map { QualityOption(it.height, it.fps, it.hdr, it.label) }
-        currentQuality = qualities.first()
+        currentQuality = if (pin == null || pin.height == 0) qualities.first() else {
+            val f = video.maxByOrNull { it.height }
+            qualities.firstOrNull { f != null && it.height == f.height && (it.fps > 30) == (f.fps > 30) } ?: qualities.first()
+        }
 
         val mpd = DashManifest.build(r.durationSec, video + audio)
         val manifest = DashManifestParser().parse(
@@ -150,35 +162,25 @@ class PlayerController(private val context: Context) {
         player.playWhenReady = true
     }
 
-    /** Pins a quality, or goes back to Auto with height 0. */
-    fun selectQuality(option: QualityOption) {
-        currentQuality = option
-        val builder = trackSelector.buildUponParameters().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-        if (option.height == 0) {
-            if (Prefs.maxQuality > 0) builder.setMaxVideoSize(Int.MAX_VALUE, Prefs.maxQuality)
-            else builder.clearVideoSizeConstraints()
-            trackSelector.setParameters(builder.build())
-            return
-        }
-        builder.clearVideoSizeConstraints()
-        val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
-        // Prefer the codec group that's playing now, then any group the device can decode.
-        val ordered = groups.sortedByDescending { if (it.isSelected) 2 else if (it.isSupported) 1 else 0 }
-        for (g in ordered) {
-            for (i in 0 until g.length) {
-                val f = g.getTrackFormat(i)
-                val fps = if (f.frameRate > 31f) 60 else 30
-                val wantFps = if (option.fps > 30) 60 else 30
-                if (f.height == option.height && fps == wantFps && g.isTrackSupported(i)) {
-                    builder.setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
-                    trackSelector.setParameters(builder.build())
-                    return
-                }
+    private fun currentPin(): QualityOption? = currentQuality?.takeIf { it.height > 0 }
+
+    /** For each codec, the one format closest to [pin] (at or below it when possible). */
+    private fun pinned(video: List<Format>, pin: QualityOption): List<Format> =
+        video.groupBy { it.mime + "/" + it.codecs.substringBefore('.') }.values.mapNotNull { group ->
+            val atOrBelow = group.filter { it.height <= pin.height }
+            val height = (atOrBelow.ifEmpty { group }).let { list ->
+                if (atOrBelow.isEmpty()) list.minOf { it.height } else list.maxOf { it.height }
             }
+            val same = group.filter { it.height == height }
+            same.filter { (it.fps > 30) == (pin.fps > 30) }.maxByOrNull { it.bitrate } ?: same.maxByOrNull { it.bitrate }
         }
-        // Not found as an exact track: cap the size instead.
-        builder.setMaxVideoSize(Int.MAX_VALUE, option.height)
-        trackSelector.setParameters(builder.build())
+
+    /** Pins a quality (height 0 = Auto) and reloads at the same spot. */
+    fun selectQuality(option: QualityOption) {
+        val r = resolved ?: return
+        if (r.isLive) return
+        currentQuality = option
+        playFormats(r, allFormats, player.currentPosition, option)
     }
 
     /** Text like "2160p60 · HDR · VP9" for what's actually playing. */

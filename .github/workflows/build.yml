@@ -21,6 +21,15 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # SmartTube's V8 build (J2V8 with V8 9.3), pinned to a known commit.
+      - name: Fetch V8 engine
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/yuliskov/SharedModules.git external/SharedModules
+          cd external/SharedModules
+          git sparse-checkout init --cone
+          git sparse-checkout set j2v8
+          git checkout 3ba376dd50714984705314680d9a28a24c06a96d
+
       - name: Build release APK
         run: |
           chmod +x gradlew

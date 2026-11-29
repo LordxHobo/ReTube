@@ -8,6 +8,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import com.lordxhobo.retube.data.Http
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -30,7 +31,7 @@ class YtDataSource(
 ) : BaseDataSource(true) {
 
     class Factory(private val live: Boolean) : DataSource.Factory {
-        override fun createDataSource(): DataSource = YtDataSource(Http.client, live)
+        override fun createDataSource(): DataSource = YtDataSource(Http.videoClient, live)
     }
 
     private var dataSpec: DataSpec? = null
@@ -57,7 +58,7 @@ class YtDataSource(
                 url += "&range=$position-" + (if (unbounded) "" else (position + length - 1).toString())
                 rangeInUrl = true
             }
-            builder.post(POST_BODY.toRequestBody(null))
+            builder.post(POST_BODY.toRequestBody(FORM))
         } else {
             builder.get()
         }
@@ -153,6 +154,7 @@ class YtDataSource(
 
     companion object {
         private val POST_BODY = byteArrayOf(0x78, 0)
+        private val FORM = "application/x-www-form-urlencoded".toMediaType()
         private val requestNumber = AtomicLong(0)
     }
 }

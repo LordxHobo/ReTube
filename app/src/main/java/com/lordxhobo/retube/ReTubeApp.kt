@@ -11,6 +11,7 @@ import com.lordxhobo.retube.data.History
 import com.lordxhobo.retube.data.Http
 import com.lordxhobo.retube.data.NewPipeDownloader
 import com.lordxhobo.retube.data.Prefs
+import com.lordxhobo.retube.player.JsSolver
 import com.lordxhobo.retube.player.StreamResolver
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.localization.ContentCountry
@@ -23,6 +24,8 @@ class ReTubeApp : Application(), ImageLoaderFactory {
         Prefs.init(this)
         FeedStore.init(this)
         History.init(this)
+        JsSolver.init(this)
+        Http.initVideo(this)
         val locale = Locale.getDefault()
         val country = locale.country.ifBlank { "US" }
         NewPipe.init(

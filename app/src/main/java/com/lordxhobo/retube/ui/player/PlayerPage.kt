@@ -212,9 +212,10 @@ fun PlayerPage(page: Page.Player) {
             } else {
                 OverlayYouTubeTv(state, current, playFocus, seekFocus, panel, { panel = it }, ::playNext)
             }
-            if (panel != null) {
+            val openPanel = panel
+            if (openPanel != null) {
                 PanelSheet(
-                    panel!!, state, queue + state.related,
+                    openPanel, state, queue + state.related,
                     onPick = { item ->
                         queue = queue.filter { it != item }
                         current = item

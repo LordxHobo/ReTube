@@ -11,7 +11,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.services.youtube.YoutubeJavaScriptPlayerManager
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.stream.AudioTrackType
@@ -58,7 +57,10 @@ class Resolved(
     val trackingUrl: String?,
     /** How long the lookup took, for the stats overlay. */
     val loadMs: Long,
-    val source: String
+    val source: String,
+    /** Parts of [loadMs]: asking YouTube, and solving its JavaScript challenges. */
+    val requestMs: Long = 0,
+    val solveMs: Long = 0
 )
 
 /** Slower extra details (related videos, backup formats), loaded after playback starts. */
@@ -103,19 +105,9 @@ object StreamResolver {
         return d.await()
     }
 
-    /**
-     * Downloads YouTube's player code once at launch, so the first video doesn't wait for it.
-     * This was most of the delay before the first video started.
-     */
+    /** Gets YouTube's player code ready at launch, so the first video doesn't wait for it. */
     fun warmUp() {
-        prefetchScope.async {
-            runCatching {
-                YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
-                    "aqz-KE-bpKQ",
-                    "https://rr1---sn-warmup.googlevideo.com/videoplayback?expire=1&n=ReTubeWarmUp12&id=x"
-                )
-            }
-        }
+        JsSolver.warmUp()
     }
 
     // region Fast path: one player request
@@ -128,6 +120,11 @@ object StreamResolver {
             }
     }
 
+    /** A format straight from YouTube, before its URL challenges are solved. */
+    private class RawFormat(val json: JsonObject, val baseUrl: String, val n: String?, val s: String?, val sp: String)
+
+    private val N_PARAM = Regex("([?&])n=([^&]+)")
+
     private fun loadFast(videoId: String, started: Long): Resolved {
         val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
         val res = YoutubeStreamHelper.getVisionOsPlayerResponse(
@@ -136,6 +133,7 @@ object StreamResolver {
             videoId,
             cpn
         )
+        val requestMs = System.currentTimeMillis() - started
         val status = res.getObject("playabilityStatus")
         if (status.getString("status", "OK") != "OK") {
             throw IllegalStateException(status.getString("reason") ?: "This video is unavailable")
@@ -144,8 +142,20 @@ object StreamResolver {
         val sd = res.getObject("streamingData")
         val isLive = vd.getBoolean("isLive", false)
         val hls = sd.getString("hlsManifestUrl")
-        val formats = if (isLive) emptyList() else
-            sd.getArray("adaptiveFormats").filterIsInstance<JsonObject>().mapNotNull { parseFormat(videoId, it, cpn) }
+
+        val solveStarted = System.currentTimeMillis()
+        val formats = if (isLive) emptyList() else {
+            val raw = sd.getArray("adaptiveFormats").filterIsInstance<JsonObject>().mapNotNull(::rawFormat)
+            // Solve every challenge of the video in one go, in V8.
+            val (nSolved, sigSolved) = JsSolver.solve(raw.mapNotNull { it.n }, raw.mapNotNull { it.s })
+            raw.mapNotNull { r ->
+                var url = r.baseUrl
+                if (r.s != null) url += "&" + r.sp + "=" + (sigSolved[r.s] ?: return@mapNotNull null)
+                if (r.n != null) url = url.replace(N_PARAM) { m -> m.groupValues[1] + "n=" + (nSolved[r.n] ?: r.n) }
+                buildFormat(r.json, "$url&cpn=$cpn")
+            }
+        }
+        val solveMs = System.currentTimeMillis() - solveStarted
         if (isLive && hls == null) throw IllegalStateException("No live stream URL")
         if (!isLive && formats.none { !it.isAudio }) throw IllegalStateException("No video formats")
         val channelId = vd.getString("channelId")
@@ -161,11 +171,13 @@ object StreamResolver {
             formats = formats,
             trackingUrl = res.getObject("playbackTracking").getObject("videostatsPlaybackUrl").getString("baseUrl"),
             loadMs = System.currentTimeMillis() - started,
-            source = "visionOS"
+            source = "visionOS",
+            requestMs = requestMs,
+            solveMs = solveMs
         )
     }
 
-    private fun parseFormat(videoId: String, f: JsonObject, cpn: String): Format? {
+    private fun rawFormat(f: JsonObject): RawFormat? {
         val init = f.getObject("initRange")
         val index = f.getObject("indexRange")
         if (init.getString("start") == null || index.getString("start") == null) return null // not on-demand
@@ -174,17 +186,25 @@ object StreamResolver {
         if (audioTrack.isNotEmpty() && !audioTrack.getBoolean("audioIsDefault", false)) return null // dubs
 
         var url = f.getString("url")
+        var s: String? = null
+        var sp = "signature"
         if (url == null) {
             val cipher = f.getString("signatureCipher") ?: f.getString("cipher") ?: return null
             val params = cipher.split("&").associate {
                 val i = it.indexOf('=')
                 if (i < 0) it to "" else it.substring(0, i) to URLDecoder.decode(it.substring(i + 1), "UTF-8")
             }
-            val sig = YoutubeJavaScriptPlayerManager.deobfuscateSignature(videoId, params["s"] ?: return null)
-            url = params["url"] + "&" + (params["sp"] ?: "signature") + "=" + sig
+            url = params["url"] ?: return null
+            s = params["s"] ?: return null
+            sp = params["sp"] ?: "signature"
         }
-        url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(videoId, url) + "&cpn=$cpn"
+        val n = N_PARAM.find(url)?.groupValues?.get(2)?.let { URLDecoder.decode(it, "UTF-8") }
+        return RawFormat(f, url, n, s, sp)
+    }
 
+    private fun buildFormat(f: JsonObject, url: String): Format? {
+        val init = f.getObject("initRange")
+        val index = f.getObject("indexRange")
         val mimeType = f.getString("mimeType") ?: return null // e.g. video/webm; codecs="vp9"
         val mime = mimeType.substringBefore(";").trim()
         val codecs = mimeType.substringAfter("codecs=\"", "").substringBefore("\"")

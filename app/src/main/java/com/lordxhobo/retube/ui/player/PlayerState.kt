@@ -20,6 +20,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.lordxhobo.retube.data.Account
 import com.lordxhobo.retube.data.History
+import com.lordxhobo.retube.data.Http
 import com.lordxhobo.retube.data.InnerTube
 import com.lordxhobo.retube.data.ItemKind
 import com.lordxhobo.retube.data.Prefs
@@ -178,8 +179,8 @@ class PlayerState(context: Context, private val scope: CoroutineScope) {
         val r = resolved ?: return "Loading…"
         val ahead = ((player.bufferedPosition - player.currentPosition) / 1000).coerceAtLeast(0)
         val mbps = controller.bandwidthMeter.bitrateEstimate / 1_000_000.0
-        return "Lookup ${r.loadMs} ms (${r.source}) · ${qualityLabel ?: "-"} · " +
-            "%.1f Mbps · %d s buffered".format(mbps, ahead)
+        return "Lookup ${r.loadMs} ms (${r.source}: request ${r.requestMs}, solve ${r.solveMs}) · " +
+            "${qualityLabel ?: "-"} · %.1f Mbps (${Http.videoEngine}) · %d s buffered".format(mbps, ahead)
     }
 
     /** Called a few times a second. */

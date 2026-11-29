@@ -17,6 +17,8 @@ android {
         targetSdk = 34
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // Fire TV devices are ARM; this also keeps the V8 and Cronet libraries smaller.
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
 
     signingConfigs {
@@ -62,6 +64,7 @@ android {
     }
 
     packaging {
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += setOf(
                 "META-INF/README.md",
@@ -84,6 +87,12 @@ dependencies {
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Same engines SmartTube uses: V8 for YouTube's JavaScript challenges, Cronet (QUIC) for video
+    implementation(project(":j2v8"))
+    implementation("org.chromium.net:cronet-api:105.5195.68")
+    implementation("org.chromium.net:cronet-embedded:105.5195.68")
+    implementation("com.google.net.cronet:cronet-okhttp:0.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     // Player

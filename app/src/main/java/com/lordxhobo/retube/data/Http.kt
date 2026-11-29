@@ -24,6 +24,31 @@ object Http {
 
     private val JSON = "application/json".toMediaType()
 
+    /**
+     * Client for the video itself. Like SmartTube, it runs on Chrome's network stack (Cronet),
+     * which speaks QUIC/HTTP3 to YouTube's video servers and downloads noticeably faster.
+     * Falls back to plain OkHttp if Cronet can't start.
+     */
+    @Volatile var videoClient: OkHttpClient = client
+        private set
+
+    var videoEngine = "OkHttp"
+        private set
+
+    fun initVideo(context: android.content.Context) {
+        runCatching {
+            val engine = org.chromium.net.CronetEngine.Builder(context.applicationContext)
+                .enableHttp2(true)
+                .enableQuic(true)
+                .enableBrotli(true)
+                .build()
+            videoClient = client.newBuilder()
+                .addInterceptor(com.google.net.cronet.okhttptransport.CronetInterceptor.newBuilder(engine).build())
+                .build()
+            videoEngine = "Cronet"
+        }
+    }
+
     fun getText(url: String, headers: Map<String, String> = emptyMap()): String {
         val req = Request.Builder().url(url).apply {
             header("User-Agent", DESKTOP_UA)

@@ -72,9 +72,9 @@ fun SettingsTab() {
             }
         }
         item {
-            Setting("Default quality", "Highest quality videos start at. You can still change it while watching.") {
+            Setting("Default quality", "Videos play at this quality (or the closest below it) and stay there, like SmartTube. Auto adapts to your connection instead.") {
                 for (q in QUALITY_CHOICES) {
-                    PillButton(if (q == 0) "Auto (best)" else "${q}p", { Prefs.updateMaxQuality(q) }, selected = Prefs.maxQuality == q)
+                    PillButton(if (q == 0) "Auto" else "${q}p", { Prefs.updateMaxQuality(q) }, selected = Prefs.maxQuality == q)
                 }
             }
         }

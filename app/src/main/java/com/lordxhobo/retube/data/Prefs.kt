@@ -37,7 +37,7 @@ object Prefs {
 
     var style by mutableStateOf(UiStyle.YouTubeTV)
         private set
-    var maxQuality by mutableStateOf(0)
+    var maxQuality by mutableStateOf(1080)
         private set
     var preferHdr by mutableStateOf(true)
         private set
@@ -55,7 +55,7 @@ object Prefs {
     fun init(context: Context) {
         sp = context.getSharedPreferences("retube", Context.MODE_PRIVATE)
         style = runCatching { UiStyle.valueOf(sp.getString("style", null)!!) }.getOrDefault(UiStyle.YouTubeTV)
-        maxQuality = sp.getInt("maxQuality", 0)
+        maxQuality = sp.getInt("maxQuality", 1080)
         preferHdr = sp.getBoolean("preferHdr", true)
         skipMode = runCatching { SkipMode.valueOf(sp.getString("skipMode", null)!!) }.getOrDefault(SkipMode.Auto)
         enabledCategories = sp.getStringSet("sbCategories", null)?.toSet() ?: enabledCategories
