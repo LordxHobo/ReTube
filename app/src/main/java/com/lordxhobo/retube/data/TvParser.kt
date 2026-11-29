@@ -37,12 +37,43 @@ object TvParser {
                         val title = header?.let { Json.text(Json.findFirst(it, "title")) } ?: ""
                         val items = mutableListOf<VideoItem>()
                         Json.forEach(v, "tileRenderer") { t -> parseTile(t)?.let(items::add) }
+                        // Older/unsigned layouts use video renderers instead of tiles.
+                        for (key in listOf("gridVideoRenderer", "videoRenderer", "compactVideoRenderer")) {
+                            Json.forEach(v, key) { r -> parseVideoRenderer(r)?.let(items::add) }
+                        }
                         if (items.isNotEmpty()) out += Shelf(title, items)
                     } else collectShelves(v, out)
                 }
             }
             is JSONArray -> for (i in 0 until o.length()) collectShelves(o.opt(i), out)
         }
+    }
+
+    private fun parseVideoRenderer(r: JSONObject): VideoItem? {
+        val id = r.optString("videoId").ifEmpty { return null }
+        var duration: String? = null
+        var live = false
+        for (ov in Json.objects(r.optJSONArray("thumbnailOverlays"))) {
+            ov.optJSONObject("thumbnailOverlayTimeStatusRenderer")?.let {
+                duration = Json.text(it.opt("text"))
+                if (it.optString("style") == "LIVE") live = true
+            }
+        }
+        val badges = r.optJSONArray("badges")?.toString() ?: ""
+        if ("BADGE_STYLE_TYPE_LIVE_NOW" in badges) live = true
+        val channel = Json.text(r.opt("shortBylineText")) ?: Json.text(r.opt("longBylineText")) ?: ""
+        val meta = listOfNotNull(
+            Json.text(r.opt("shortViewCountText")) ?: Json.text(r.opt("viewCountText")),
+            Json.text(r.opt("publishedTimeText"))
+        ).joinToString(" · ")
+        return VideoItem(
+            kind = if (live) ItemKind.Live else ItemKind.Video,
+            id = id,
+            title = Json.text(r.opt("title")) ?: "",
+            channel = channel,
+            meta = meta,
+            duration = if (live) "LIVE" else duration
+        )
     }
 
     private fun parseTile(t: JSONObject): VideoItem? {

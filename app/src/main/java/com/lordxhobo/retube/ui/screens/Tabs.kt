@@ -188,7 +188,10 @@ fun HomeTab() {
         when {
             kiosk != null -> listOf(Shelf("", NewPipeRepo.kiosk(kiosk)))
             signed -> signedInFeed(InnerTube.HOME, "More for you", key = "home")
-            else -> NewPipeRepo.homeShelves()
+            // Signed out: YouTube's TV Home in one request, like SmartTube; the charts as backup.
+            else -> runCatching { signedInFeed(InnerTube.HOME, "Recommended", key = "home") }.getOrNull()
+                ?.takeIf { rows -> rows.sumOf { it.items.size } >= 8 }
+                ?: NewPipeRepo.homeShelves()
         }
     }
     val (moreShelves, loadMore) = rememberMoreShelves("home", "More for you")
@@ -228,7 +231,7 @@ fun HomeTab() {
                 ShelfList(
                     shelves,
                     startPadding = pad,
-                    onEnd = if (signed) loadMore else null,
+                    onEnd = loadMore,
                     header = {
                         Column {
                             if (hero != null) Hero(hero, shelves.flatMap { it.items }, first)
@@ -238,7 +241,7 @@ fun HomeTab() {
                     }
                 )
             } else {
-                ShelfList(shelves, startPadding = pad, firstFocus = first, onEnd = if (signed) loadMore else null)
+                ShelfList(shelves, startPadding = pad, firstFocus = first, onEnd = loadMore)
             }
         }
     }

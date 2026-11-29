@@ -47,30 +47,34 @@ object InnerTube {
             .put("user", JSONObject().put("enableSafetyMode", false).put("lockedSafetyMode", false))
     }
 
-    /** POSTs to an InnerTube endpoint as the TV app. Returns null when not signed in. Blocking. */
-    fun call(endpoint: String, body: JSONObject): JSONObject? {
-        val token = Account.bearer() ?: return null
+    /**
+     * POSTs to an InnerTube endpoint as the TV app. With [requireAuth] it returns null when not
+     * signed in; otherwise it asks anonymously, like SmartTube does for signed-out Home. Blocking.
+     */
+    fun call(endpoint: String, body: JSONObject, requireAuth: Boolean = true): JSONObject? {
+        val token = Account.bearer()
+        if (token == null && requireAuth) return null
         body.put("context", context())
         body.put("racyCheckOk", true)
         body.put("contentCheckOk", true)
         val (code, text) = Http.postJson(
             "$BASE$endpoint?prettyPrint=false",
             body.toString(),
-            mapOf(
-                "Authorization" to "Bearer $token",
+            listOfNotNull(
+                token?.let { "Authorization" to "Bearer $it" },
                 "User-Agent" to TV_UA,
                 "X-Youtube-Client-Name" to "7",
                 "X-Youtube-Client-Version" to CLIENT_VERSION,
                 "Origin" to "https://www.youtube.com",
                 "Referer" to "https://www.youtube.com/tv"
-            )
+            ).toMap()
         )
         if (code !in 200..299) throw IllegalStateException("YouTube returned HTTP $code")
         return JSONObject(text)
     }
 
     fun browse(browseId: String): Feed {
-        val res = call("browse", JSONObject().put("browseId", browseId)) ?: return Feed(emptyList())
+        val res = call("browse", JSONObject().put("browseId", browseId), requireAuth = false) ?: return Feed(emptyList())
         return TvParser.parseFeed(res)
     }
 
@@ -115,7 +119,7 @@ object InnerTube {
     }
 
     fun more(continuation: String): Feed {
-        val res = call("browse", JSONObject().put("continuation", continuation)) ?: return Feed(emptyList())
+        val res = call("browse", JSONObject().put("continuation", continuation), requireAuth = false) ?: return Feed(emptyList())
         return TvParser.parseFeed(res)
     }
 

@@ -34,7 +34,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 optimises the app's and Compose's code, which makes the UI start and run much
+            // faster on the Fire TV's CPU. Libraries that rely on reflection are kept whole.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("retube")
         }
         debug {

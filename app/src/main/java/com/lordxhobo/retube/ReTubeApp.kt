@@ -46,6 +46,8 @@ class ReTubeApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient(Http.client)
         .crossfade(false)
+        // Thumbnails have no transparency: half the memory and faster to decode, like SmartTube's.
+        .allowRgb565(true)
         .respectCacheHeaders(false)
         .memoryCache { MemoryCache.Builder(this).maxSizePercent(0.25).build() }
         .diskCache {
