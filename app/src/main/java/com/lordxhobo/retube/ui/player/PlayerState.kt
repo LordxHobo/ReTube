@@ -179,7 +179,8 @@ class PlayerState(context: Context, private val scope: CoroutineScope) {
         val r = resolved ?: return "Loading…"
         val ahead = ((player.bufferedPosition - player.currentPosition) / 1000).coerceAtLeast(0)
         val mbps = controller.bandwidthMeter.bitrateEstimate / 1_000_000.0
-        return "Lookup ${r.loadMs} ms (${r.source}: request ${r.requestMs}, solve ${r.solveMs}) · " +
+        return "Lookup ${r.loadMs} ms (${r.source}: request ${r.requestMs}, solve ${r.solveMs}, " +
+            "player prep ${com.lordxhobo.retube.player.JsSolver.lastPrepareMs}) · " +
             "${qualityLabel ?: "-"} · %.1f Mbps (${Http.videoEngine}) · %d s buffered".format(mbps, ahead)
     }
 

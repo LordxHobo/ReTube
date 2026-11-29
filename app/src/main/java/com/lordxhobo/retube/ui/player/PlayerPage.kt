@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lordxhobo.retube.data.ItemKind
 import com.lordxhobo.retube.data.Prefs
+import com.lordxhobo.retube.player.JsSolver
 import com.lordxhobo.retube.player.StreamResolver
 import com.lordxhobo.retube.data.UiStyle
 import com.lordxhobo.retube.data.VideoItem
@@ -189,6 +190,13 @@ fun PlayerPage(page: Page.Player) {
 
         if (state.loading || (state.buffering && !overlay)) {
             CircularProgressIndicator(color = look.accent, modifier = Modifier.align(Alignment.Center).size(44.dp))
+            if (state.loading && JsSolver.preparing) {
+                Text(
+                    "Getting YouTube's player ready. This only happens after YouTube updates it.",
+                    color = Color(0xFFCCCCCC), fontSize = 13.sp,
+                    modifier = Modifier.align(Alignment.Center).padding(top = 90.dp)
+                )
+            }
         }
 
         val err = state.error

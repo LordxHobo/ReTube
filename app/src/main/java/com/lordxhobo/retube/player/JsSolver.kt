@@ -1,6 +1,9 @@
 package com.lordxhobo.retube.player
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.eclipsesource.v8.V8
 import com.lordxhobo.retube.data.Http
 import org.json.JSONArray
@@ -37,6 +40,10 @@ object JsSolver {
 
     /** How long the last preparation took, for the stats overlay. */
     @Volatile var lastPrepareMs = 0L
+        private set
+
+    /** True while YouTube's player is being prepared, so the player can say why it's waiting. */
+    var preparing by mutableStateOf(false)
         private set
 
     fun init(context: Context) {
@@ -77,6 +84,15 @@ object JsSolver {
         val started = System.currentTimeMillis()
         val current = currentHash()
         if (v8 != null && loadedHash == current) return
+        preparing = true
+        try {
+            prepareFor(current, started)
+        } finally {
+            preparing = false
+        }
+    }
+
+    private fun prepareFor(current: String, started: Long) {
 
         val rt = v8 ?: V8.createV8Runtime().also { runtime ->
             runtime.executeVoidScript(asset("polyfill.js") + "\n" + asset("meriyah-6.1.4.min.js") + "\n" +
