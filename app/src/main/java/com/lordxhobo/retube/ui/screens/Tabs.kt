@@ -83,8 +83,15 @@ fun contentPadding(): Dp = if (LocalLook.current.style == UiStyle.DriftBolt) 40.
 /** Focus the first card only the very first time Home loads. */
 private var startupFocusDone = false
 
-/** Loads a signed-in feed plus one more page, naming untitled rows. */
-private fun signedInFeed(browseId: String, untitled: String, pages: Int = 2): List<Shelf> {
+/** Where each signed-in feed continues, so more loads only when you scroll down. */
+object FeedTokens {
+    private val tokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun put(key: String, token: String?) { if (token == null) tokens.remove(key) else tokens[key] = token }
+    fun take(key: String): String? = tokens.remove(key)
+}
+
+/** Loads the first page of a signed-in feed (fast), naming untitled rows. */
+private fun signedInFeed(browseId: String, untitled: String, pages: Int = 1, key: String? = null): List<Shelf> {
     var feed: Feed = InnerTube.browse(browseId)
     val shelves = feed.shelves.toMutableList()
     var n = 1
@@ -94,7 +101,30 @@ private fun signedInFeed(browseId: String, untitled: String, pages: Int = 2): Li
         shelves += feed.shelves
         n++
     }
+    if (key != null) FeedTokens.put(key, feed.continuation)
     return shelves.map { if (it.title.isEmpty()) it.copy(title = untitled) else it }
+}
+
+/** Rows loaded on demand after the first page; call the returned function to load the next page. */
+@Composable
+private fun rememberMoreShelves(key: String, untitled: String): Pair<List<Shelf>, () -> Unit> {
+    var more by remember(key) { mutableStateOf<List<Shelf>>(emptyList()) }
+    var busy by remember(key) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val load: () -> Unit = load@{
+        if (busy) return@load
+        val token = FeedTokens.take(key) ?: return@load
+        busy = true
+        scope.launch {
+            val feed = withContext(Dispatchers.IO) { runCatching { InnerTube.more(token) }.getOrNull() }
+            if (feed != null) {
+                FeedTokens.put(key, feed.continuation)
+                more = more + feed.shelves.map { if (it.title.isEmpty()) it.copy(title = untitled) else it }
+            }
+            busy = false
+        }
+    }
+    return more to load
 }
 
 /** Runs the row loaders at the same time; rows that fail or come back empty are dropped. */
@@ -157,10 +187,11 @@ fun HomeTab() {
     val load = rememberFeed("home:$kiosk:$signed", refresh) {
         when {
             kiosk != null -> listOf(Shelf("", NewPipeRepo.kiosk(kiosk)))
-            signed -> signedInFeed(InnerTube.HOME, "More for you")
+            signed -> signedInFeed(InnerTube.HOME, "More for you", key = "home")
             else -> NewPipeRepo.homeShelves()
         }
     }
+    val (moreShelves, loadMore) = rememberMoreShelves("home", "More for you")
     // Rows from what you watched in ReTube: instant, no network.
     val local = remember(History.version, signed) { History.homeRows(includeBecause = !signed) }
 
@@ -180,7 +211,7 @@ fun HomeTab() {
     Column(Modifier.fillMaxSize()) {
         if (look.style == UiStyle.YouTubeTV || kiosk != null) chips()
         LoadView(load, { refresh++ }) { loaded ->
-            val shelves = if (kiosk == null) local + loaded else loaded
+            val shelves = if (kiosk == null) local + loaded + moreShelves else loaded
             if (!startupFocusDone) {
                 LaunchedEffect(shelves) {
                     delay(150)
@@ -197,6 +228,7 @@ fun HomeTab() {
                 ShelfList(
                     shelves,
                     startPadding = pad,
+                    onEnd = if (signed) loadMore else null,
                     header = {
                         Column {
                             if (hero != null) Hero(hero, shelves.flatMap { it.items }, first)
@@ -206,7 +238,7 @@ fun HomeTab() {
                     }
                 )
             } else {
-                ShelfList(shelves, startPadding = pad, firstFocus = first)
+                ShelfList(shelves, startPadding = pad, firstFocus = first, onEnd = if (signed) loadMore else null)
             }
         }
     }
@@ -262,8 +294,10 @@ private fun Hero(item: VideoItem, context: List<VideoItem>, focus: FocusRequeste
 fun SubscriptionsTab() {
     if (!Account.signedIn) { SignInPrompt("your subscriptions"); return }
     var refresh by remember { mutableIntStateOf(0) }
-    val load = rememberFeed("subs", refresh) { signedInFeed(InnerTube.SUBSCRIPTIONS, "Latest", pages = 3) }
-    LoadView(load, { refresh++ }) { shelves ->
+    val load = rememberFeed("subs", refresh) { signedInFeed(InnerTube.SUBSCRIPTIONS, "Latest", key = "subs") }
+    val (moreShelves, loadMore) = rememberMoreShelves("subs", "Latest")
+    LoadView(load, { refresh++ }) { firstPage ->
+        val shelves = firstPage + moreShelves
         if (shelves.isEmpty()) Message("No new videos from your subscriptions")
         else {
             // Subscriptions read best as one big grid of videos, with Shorts as a row on top.
@@ -271,6 +305,7 @@ fun SubscriptionsTab() {
             val videos = shelves.flatMap { it.items }.filter { it.kind != ItemKind.Short }
             VideoGrid(
                 videos, columns = 4, startPadding = contentPadding(),
+                onEnd = loadMore,
                 header = {
                     if (shorts.isNotEmpty() && !Prefs.hideShorts) ShelfRow(Shelf("Shorts", shorts.take(20)))
                 }

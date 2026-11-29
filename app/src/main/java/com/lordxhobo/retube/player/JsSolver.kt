@@ -12,6 +12,7 @@ import java.io.File
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Solves YouTube's "n" and signature challenges the way SmartTube does: yt-dlp's solver script
@@ -51,9 +52,14 @@ object JsSolver {
         dir = File(context.filesDir, "player").apply { mkdirs() }
     }
 
-    /** Gets everything ready in the background at launch. */
+    /**
+     * Gets everything ready in the background, a few seconds after launch so it doesn't slow
+     * down the first screen. A video played before then simply does the same work itself.
+     */
     fun warmUp() {
-        thread.submit { runCatching { prepare() } }
+        Executors.newSingleThreadScheduledExecutor().schedule(Runnable {
+            thread.execute { runCatching { prepare() } }
+        }, 4, TimeUnit.SECONDS)
     }
 
     /** Returns solved values for the given n and signature challenges. Blocking. */

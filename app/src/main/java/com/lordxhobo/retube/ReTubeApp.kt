@@ -25,7 +25,6 @@ class ReTubeApp : Application(), ImageLoaderFactory {
         FeedStore.init(this)
         History.init(this)
         JsSolver.init(this)
-        Http.initVideo(this)
         val locale = Locale.getDefault()
         val country = locale.country.ifBlank { "US" }
         NewPipe.init(
@@ -34,6 +33,12 @@ class ReTubeApp : Application(), ImageLoaderFactory {
             ContentCountry(country)
         )
         Account.load()
+        // Nothing heavy on the main thread at launch: Chrome's network stack, warm connections
+        // and YouTube's player prep all start in the background, so the first screen comes up first.
+        Thread {
+            Http.warmUp()
+            Http.initVideo(this)
+        }.start()
         StreamResolver.warmUp()
     }
 

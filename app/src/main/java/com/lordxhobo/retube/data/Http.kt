@@ -35,6 +35,13 @@ object Http {
     var videoEngine = "OkHttp"
         private set
 
+    /** Opens connections to YouTube early, so the first real requests skip the handshakes. */
+    fun warmUp() {
+        for (url in listOf("https://www.youtube.com/generate_204", "https://i.ytimg.com/generate_204")) {
+            runCatching { client.newCall(Request.Builder().url(url).head().build()).execute().close() }
+        }
+    }
+
     fun initVideo(context: android.content.Context) {
         runCatching {
             val engine = org.chromium.net.CronetEngine.Builder(context.applicationContext)

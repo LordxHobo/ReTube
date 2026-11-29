@@ -28,6 +28,7 @@ fun ShelfList(
     startPadding: Dp,
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester? = null,
+    onEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null
 ) {
     val hide = Prefs.hideShorts
@@ -43,6 +44,9 @@ fun ShelfList(
         if (header != null) item("header") { header() }
         itemsIndexed(shown, key = { i, s -> "$i-${s.title}" }) { i, shelf ->
             ShelfRow(shelf, startPadding = startPadding, firstFocus = if (i == 0) firstFocus else null)
+            if (onEnd != null && i == shown.size - 1) {
+                LaunchedEffect(shown.size) { onEnd() }
+            }
         }
     }
 }
