@@ -23,7 +23,8 @@ data class Look(
     val focusRing: Color,
     val cardRadius: Dp,
     val chipRadius: Dp,
-    val focusScale: Float
+    val focusScale: Float,
+    val dark: Boolean = true
 )
 
 val YouTubeTvLook = Look(
@@ -35,7 +36,7 @@ val YouTubeTvLook = Look(
     textDim = Color(0xFFAAAAAA),
     accent = Color(0xFFFF0033),
     onAccent = Color.White,
-    focusRing = Color.White,
+    focusRing = Color(0xFFFF0033),
     cardRadius = 12.dp,
     chipRadius = 8.dp,
     focusScale = 1.05f
@@ -56,6 +57,28 @@ val DriftBoltLook = Look(
     focusScale = 1.04f
 )
 
+val YouTubeTvLightLook = YouTubeTvLook.copy(
+    bg = Color(0xFFF9F9F9),
+    surface = Color(0xFFE6E6E6),
+    surfaceHi = Color(0xFFD6D6D6),
+    text = Color(0xFF0F0F0F),
+    textDim = Color(0xFF5F5F5F),
+    dark = false
+)
+
+val DriftBoltLightLook = DriftBoltLook.copy(
+    bg = Color(0xFFF4F4F6),
+    surface = Color(0xFFE3E3E9),
+    surfaceHi = Color(0xFFD3D3DB),
+    text = Color(0xFF0B0B0E),
+    textDim = Color(0xFF5C5C65),
+    onAccent = Color.White,
+    dark = false
+)
+
+/** Players always use the dark version, since they sit on top of video. */
+fun Look.darkVersion(): Look = if (style == UiStyle.DriftBolt) DriftBoltLook else YouTubeTvLook
+
 val LocalLook = staticCompositionLocalOf { YouTubeTvLook }
 
 /** False while something is drawn on top, so focus can't wander underneath it. */
@@ -63,6 +86,9 @@ val LocalFocusEnabled = staticCompositionLocalOf { true }
 
 @Composable
 fun ReTubeTheme(content: @Composable () -> Unit) {
-    val look = if (Prefs.style == UiStyle.DriftBolt) DriftBoltLook else YouTubeTvLook
+    val look = when {
+        Prefs.style == UiStyle.DriftBolt -> if (Prefs.dark) DriftBoltLook else DriftBoltLightLook
+        else -> if (Prefs.dark) YouTubeTvLook else YouTubeTvLightLook
+    }
     CompositionLocalProvider(LocalLook provides look, content = content)
 }

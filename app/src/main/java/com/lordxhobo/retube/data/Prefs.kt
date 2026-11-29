@@ -45,6 +45,12 @@ object Prefs {
         private set
     var enabledCategories by mutableStateOf(setOf("sponsor", "selfpromo", "interaction"))
         private set
+    var dark by mutableStateOf(true)
+        private set
+    var hideShorts by mutableStateOf(false)
+        private set
+    var showStats by mutableStateOf(false)
+        private set
 
     fun init(context: Context) {
         sp = context.getSharedPreferences("retube", Context.MODE_PRIVATE)
@@ -53,12 +59,18 @@ object Prefs {
         preferHdr = sp.getBoolean("preferHdr", true)
         skipMode = runCatching { SkipMode.valueOf(sp.getString("skipMode", null)!!) }.getOrDefault(SkipMode.Auto)
         enabledCategories = sp.getStringSet("sbCategories", null)?.toSet() ?: enabledCategories
+        dark = sp.getBoolean("dark", true)
+        hideShorts = sp.getBoolean("hideShorts", false)
+        showStats = sp.getBoolean("showStats", false)
     }
 
     fun updateStyle(v: UiStyle) { style = v; sp.edit().putString("style", v.name).apply() }
     fun updateMaxQuality(v: Int) { maxQuality = v; sp.edit().putInt("maxQuality", v).apply() }
     fun updatePreferHdr(v: Boolean) { preferHdr = v; sp.edit().putBoolean("preferHdr", v).apply() }
     fun updateSkipMode(v: SkipMode) { skipMode = v; sp.edit().putString("skipMode", v.name).apply() }
+    fun updateDark(v: Boolean) { dark = v; sp.edit().putBoolean("dark", v).apply() }
+    fun updateHideShorts(v: Boolean) { hideShorts = v; sp.edit().putBoolean("hideShorts", v).apply() }
+    fun updateShowStats(v: Boolean) { showStats = v; sp.edit().putBoolean("showStats", v).apply() }
     fun toggleCategory(id: String) {
         enabledCategories = if (id in enabledCategories) enabledCategories - id else enabledCategories + id
         sp.edit().putStringSet("sbCategories", enabledCategories).apply()

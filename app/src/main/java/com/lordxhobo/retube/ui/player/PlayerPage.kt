@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lordxhobo.retube.data.ItemKind
+import com.lordxhobo.retube.data.Prefs
+import com.lordxhobo.retube.player.StreamResolver
 import com.lordxhobo.retube.data.UiStyle
 import com.lordxhobo.retube.data.VideoItem
 import com.lordxhobo.retube.ui.Icons
@@ -84,7 +86,7 @@ fun PlayerPage(page: Page.Player) {
 
     fun playNext(): Boolean {
         val next = queue.firstOrNull()
-            ?: state.resolved?.related?.firstOrNull { it.kind == ItemKind.Video && it.id != current.id }
+            ?: state.related.firstOrNull { it.kind == ItemKind.Video && it.id != current.id }
             ?: return false
         queue = queue.drop(1)
         current = next
@@ -116,6 +118,12 @@ fun PlayerPage(page: Page.Player) {
             delay(60)
             runCatching { playFocus.requestFocus() }
         }
+    }
+    // Look up what plays next while this one plays, so it starts instantly.
+    LaunchedEffect(state.resolved, state.related) {
+        if (state.resolved == null) return@LaunchedEffect
+        (queue.firstOrNull() ?: state.related.firstOrNull { it.kind == ItemKind.Video })
+            ?.let { StreamResolver.prefetch(it.id) }
     }
     LaunchedEffect(state.ended) {
         if (state.ended && !playNext()) overlay = true
@@ -170,6 +178,15 @@ fun PlayerPage(page: Page.Player) {
     ) {
         VideoSurface(state, Modifier.fillMaxSize())
 
+        if (Prefs.showStats) {
+            @Suppress("UNUSED_VARIABLE") val tick = state.position
+            Text(
+                state.stats(), color = Color.White, fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+
         if (state.loading || (state.buffering && !overlay)) {
             CircularProgressIndicator(color = look.accent, modifier = Modifier.align(Alignment.Center).size(44.dp))
         }
@@ -197,7 +214,7 @@ fun PlayerPage(page: Page.Player) {
             }
             if (panel != null) {
                 PanelSheet(
-                    panel!!, state, queue + (state.resolved?.related ?: emptyList()),
+                    panel!!, state, queue + state.related,
                     onPick = { item ->
                         queue = queue.filter { it != item }
                         current = item
@@ -303,7 +320,7 @@ private fun BoxScope.OverlayYouTubeTv(
         verticalAlignment = Alignment.Top
     ) {
         Column(Modifier.weight(1f)) {
-            Text(state.resolved?.info?.name ?: item.title, color = Color.White, fontSize = 20.sp,
+            Text(state.resolved?.title?.ifBlank { null } ?: item.title, color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(subtitle(state, item), color = Color(0xFFCCCCCC), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
@@ -368,7 +385,7 @@ private fun BoxScope.OverlayDriftBolt(
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(state.resolved?.info?.name ?: item.title, color = look.text, fontSize = 20.sp,
+                Text(state.resolved?.title?.ifBlank { null } ?: item.title, color = look.text, fontSize = 20.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle(state, item), color = look.textDim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp))
             }
@@ -409,8 +426,8 @@ private fun BoxScope.OverlayDriftBolt(
 
 @Composable
 private fun ChannelButton(state: PlayerState, item: VideoItem, round: Boolean) {
-    val url = state.resolved?.info?.uploaderUrl ?: item.channelUrl ?: return
-    val name = state.resolved?.info?.uploaderName ?: item.channel
+    val url = state.resolved?.channelUrl ?: item.channelUrl ?: return
+    val name = state.resolved?.channel?.ifBlank { null } ?: item.channel
     if (LocalLook.current.style == UiStyle.DriftBolt) {
         PillButton("Channel", { Nav.push(Page.Channel(url, name)) }, round = round, height = 36.dp)
     } else {
@@ -479,12 +496,12 @@ private fun BoxScope.PanelSheet(
 }
 
 private fun subtitle(state: PlayerState, item: VideoItem): String {
-    val info = state.resolved?.info
-    val channel = info?.uploaderName ?: item.channel
+    val info = state.resolved
+    val channel = info?.channel?.ifBlank { null } ?: item.channel
     val views = info?.viewCount?.takeIf { it >= 0 }?.let {
         com.lordxhobo.retube.data.NewPipeRepo.compact(it) + if (state.resolved?.isLive == true) " watching" else " views"
     }
-    return listOfNotNull(channel.takeIf { it.isNotBlank() }, views, info?.textualUploadDate).joinToString(" · ")
+    return listOfNotNull(channel.takeIf { it.isNotBlank() }, views).joinToString(" · ")
 }
 
 private fun trimSpeed(v: Float) = if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()

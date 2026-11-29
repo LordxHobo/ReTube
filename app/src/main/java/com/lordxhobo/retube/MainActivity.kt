@@ -19,7 +19,13 @@ import com.lordxhobo.retube.ui.Nav
 import com.lordxhobo.retube.ui.Page
 import com.lordxhobo.retube.ui.ReTubeTheme
 import com.lordxhobo.retube.ui.Tab
+import com.lordxhobo.retube.data.Updater
+import com.lordxhobo.retube.ui.darkVersion
 import com.lordxhobo.retube.ui.screens.ChannelPage
+import com.lordxhobo.retube.ui.screens.ProfilePage
+import com.lordxhobo.retube.ui.screens.UpdatePage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.lordxhobo.retube.ui.screens.PlaylistPage
 import com.lordxhobo.retube.ui.screens.SignInPage
 import com.lordxhobo.retube.ui.player.PlayerPage
@@ -54,14 +60,23 @@ private fun App() {
         Nav.pages.lastOrNull()?.let { page ->
             key(page) {
                 when (page) {
-                    is Page.Player -> PlayerPage(page)
-                    is Page.ShortsPlayer -> ShortsPlayerPage(page)
+                    is Page.Player -> CompositionLocalProvider(LocalLook provides look.darkVersion()) { PlayerPage(page) }
+                    is Page.ShortsPlayer -> CompositionLocalProvider(LocalLook provides look.darkVersion()) { ShortsPlayerPage(page) }
+                    Page.Profile -> ProfilePage()
+                    is Page.Update -> UpdatePage(page)
                     is Page.Channel -> ChannelPage(page)
                     is Page.Playlist -> PlaylistPage(page)
                     Page.SignIn -> SignInPage()
                 }
             }
         }
+    }
+
+    // Look for a newer build shortly after launch.
+    LaunchedEffect(Unit) {
+        delay(4000)
+        val update = runCatching { withContext(Dispatchers.IO) { Updater.check() } }.getOrNull()
+        if (update != null && Nav.pages.isEmpty()) Nav.push(Page.Update(update))
     }
 
     // When the last page closes, put focus back on the card that opened it.

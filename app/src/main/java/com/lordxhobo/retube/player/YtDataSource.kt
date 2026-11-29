@@ -6,6 +6,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
 import com.lordxhobo.retube.data.Http
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -24,11 +25,12 @@ import java.util.concurrent.atomic.AtomicLong
 @UnstableApi
 class YtDataSource(
     private val client: OkHttpClient,
-    private val useRangeParameter: Boolean
+    /** Live streams (HLS) are plain GET requests, like NewPipe does them. */
+    private val live: Boolean
 ) : BaseDataSource(true) {
 
-    class Factory(private val useRangeParameter: Boolean) : DataSource.Factory {
-        override fun createDataSource(): DataSource = YtDataSource(Http.client, useRangeParameter)
+    class Factory(private val live: Boolean) : DataSource.Factory {
+        override fun createDataSource(): DataSource = YtDataSource(Http.client, live)
     }
 
     private var dataSpec: DataSpec? = null
@@ -45,13 +47,13 @@ class YtDataSource(
         val length = dataSpec.length
         val unbounded = length == C.LENGTH_UNSET.toLong()
         var url = dataSpec.uri.toString()
-        val isPlayback = dataSpec.uri.path?.startsWith("/videoplayback") == true
+        val isPlayback = !live && dataSpec.uri.path?.startsWith("/videoplayback") == true
         val builder = Request.Builder()
         var rangeInUrl = false
 
         if (isPlayback) {
             if (!url.contains("&rn=")) url += "&rn=" + requestNumber.incrementAndGet()
-            if (useRangeParameter && !(position == 0L && unbounded)) {
+            if (!(position == 0L && unbounded)) {
                 url += "&range=$position-" + (if (unbounded) "" else (position + length - 1).toString())
                 rangeInUrl = true
             }
@@ -63,11 +65,12 @@ class YtDataSource(
             builder.header("Range", "bytes=$position-" + (if (unbounded) "" else (position + length - 1).toString()))
         }
 
-        if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
+        if (!live && YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
             builder.header("User-Agent", YoutubeParsingHelper.getVisionOsUserAgent(null))
         } else {
             builder.header("User-Agent", Http.DESKTOP_UA)
         }
+        builder.header("Accept-Encoding", "identity")
         if (YoutubeParsingHelper.isWebStreamingUrl(url)) {
             builder.header("Origin", "https://www.youtube.com")
             builder.header("Referer", "https://www.youtube.com")
@@ -81,8 +84,12 @@ class YtDataSource(
         }
         if (!res.isSuccessful) {
             val code = res.code
+            val headers = res.headers.toMultimap()
             res.close()
-            throw IOException("HTTP $code while loading video data")
+            // A typed error makes ExoPlayer give up on a dead URL right away instead of retrying.
+            throw HttpDataSource.InvalidResponseCodeException(
+                code, "HTTP $code while loading video data", null, headers, dataSpec, ByteArray(0)
+            )
         }
         response = res
         val body = res.body ?: throw IOException("Empty response")

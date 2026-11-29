@@ -31,6 +31,9 @@ import com.lordxhobo.retube.data.Account
 import com.lordxhobo.retube.ui.Icons
 import com.lordxhobo.retube.ui.LocalLook
 import com.lordxhobo.retube.ui.Nav
+import com.lordxhobo.retube.ui.Page
+import com.lordxhobo.retube.ui.visibleTabs
+import com.lordxhobo.retube.data.Prefs
 import com.lordxhobo.retube.ui.Tab
 import com.lordxhobo.retube.ui.components.PillButton
 import com.lordxhobo.retube.ui.components.TvFocusable
@@ -54,7 +57,7 @@ fun Tab.icon(): ImageVector = when (this) {
 
 @Composable
 fun TabContent(tab: Tab) {
-    when (tab) {
+    when (if (tab == Tab.Shorts && Prefs.hideShorts) Tab.Home else tab) {
         Tab.Search -> SearchTab()
         Tab.Home -> HomeTab()
         Tab.Subscriptions -> SubscriptionsTab()
@@ -80,12 +83,12 @@ fun ShellYouTubeTv() {
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Play, null, tint = look.onAccent, modifier = Modifier.size(12.dp)) }
             Spacer(Modifier.height(12.dp))
-            for (tab in Tab.entries) {
+            for (tab in visibleTabs()) {
                 val selected = Nav.tab == tab
                 TvFocusable(
                     onClick = { Nav.tab = tab },
                     modifier = Modifier.size(58.dp, 50.dp),
-                    ring = false,
+                    ring = true,
                     scaleOnFocus = false,
                     background = if (selected) look.surface else look.bg,
                     focusedBackground = look.text
@@ -117,7 +120,7 @@ fun ShellYouTubeTv() {
 @Composable
 fun ShellDriftBolt() {
     val look = LocalLook.current
-    val pills = listOf(Tab.Home, Tab.Subscriptions, Tab.Shorts, Tab.Live, Tab.Library)
+    val pills = listOf(Tab.Home, Tab.Subscriptions, Tab.Shorts, Tab.Live, Tab.Library).filter { it in visibleTabs() }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 40.dp, end = 40.dp, top = 20.dp, bottom = 8.dp),
@@ -161,7 +164,7 @@ fun ShellDriftBolt() {
 private fun AccountBadge(modifier: Modifier = Modifier) {
     val look = LocalLook.current
     TvFocusable(
-        onClick = { Nav.tab = Tab.Settings },
+        onClick = { Nav.push(if (Account.signedIn) Page.Profile else Page.SignIn) },
         modifier = modifier.size(34.dp),
         shape = CircleShape,
         background = look.surfaceHi

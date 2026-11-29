@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,21 +18,31 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.lordxhobo.retube.data.Account
+import com.lordxhobo.retube.data.History
+import com.lordxhobo.retube.data.InnerTube
+import com.lordxhobo.retube.data.ItemKind
 import com.lordxhobo.retube.data.Prefs
 import com.lordxhobo.retube.data.Segment
 import com.lordxhobo.retube.data.SkipMode
 import com.lordxhobo.retube.data.SponsorBlock
 import com.lordxhobo.retube.data.VideoItem
+import com.lordxhobo.retube.player.Details
 import com.lordxhobo.retube.player.PlayerController
 import com.lordxhobo.retube.player.QualityOption
 import com.lordxhobo.retube.player.Resolved
 import com.lordxhobo.retube.player.StreamResolver
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** UI-facing state of one player, shared by both looks. */
 @OptIn(UnstableApi::class)
-class PlayerState(context: Context) {
+class PlayerState(context: Context, private val scope: CoroutineScope) {
     val controller = PlayerController(context)
     val player: Player get() = controller.player
 
@@ -74,18 +85,35 @@ class PlayerState(context: Context) {
     val qualities: List<QualityOption> get() = controller.qualities
     val currentQuality: QualityOption? get() = controller.currentQuality
 
-    suspend fun load(newItem: VideoItem) {
+    var related by mutableStateOf<List<VideoItem>>(emptyList())
+    private var details: Details? = null
+    private var lastSaved = 0L
+
+    suspend fun load(newItem: VideoItem): Unit = coroutineScope {
+        saveProgress()
         item = newItem
+        resolved = null
         loading = true
         error = null
         segments = emptyList()
+        related = emptyList()
+        details = null
         handled.clear()
         askSegment = null
         ended = false
+        val id = newItem.id
+        val sponsor = async(Dispatchers.IO) {
+            if (Prefs.skipMode == SkipMode.Off) emptyList()
+            else runCatching { SponsorBlock.segments(id, Prefs.enabledCategories) }.getOrDefault(emptyList())
+        }
+        var r: Resolved? = null
         try {
-            val r = withContext(Dispatchers.IO) { StreamResolver.resolve(newItem.id) }
-            resolved = r
-            controller.play(r)
+            val res = StreamResolver.resolve(id)
+            r = res
+            resolved = res
+            val resume = if (newItem.kind == ItemKind.Video) History.resumePosition(id) else 0L
+            controller.onNeedFallback = { pos -> fallback(res, pos) }
+            controller.play(res, resume)
             player.setPlaybackSpeed(speed)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -93,17 +121,72 @@ class PlayerState(context: Context) {
             error = e.message ?: "This video can't be played"
         }
         loading = false
-        if (Prefs.skipMode != SkipMode.Off) {
-            segments = withContext(Dispatchers.IO) {
-                runCatching { SponsorBlock.segments(newItem.id, Prefs.enabledCategories) }.getOrDefault(emptyList())
+        segments = sponsor.await()
+
+        val ok = r ?: return@coroutineScope
+        // Extras that don't block playback: related videos, backup formats, watch history.
+        launch(Dispatchers.IO) {
+            delay(2500)
+            runCatching { StreamResolver.details(id) }.onSuccess { d ->
+                details = d
+                related = d.related
+                History.setRelated(id, d.related)
             }
         }
+        if (Account.signedIn && ok.trackingUrl != null) {
+            launch(Dispatchers.IO) { runCatching { InnerTube.markWatched(ok.trackingUrl) } }
+        }
+    }
+
+    /** Our formats failed: play NewPipe's instead, from where we were. */
+    private fun fallback(r: Resolved, positionMs: Long): Boolean {
+        scope.launch {
+            val d = details ?: runCatching { withContext(Dispatchers.IO) { StreamResolver.details(r.videoId) } }.getOrNull()
+            if (d == null || d.fallbackFormats.none { !it.isAudio }) {
+                error = "This video can't be played right now"
+            } else {
+                details = d
+                controller.playFormats(r, d.fallbackFormats, positionMs)
+            }
+        }
+        return true
+    }
+
+    /** Saves the resume point (every few seconds while playing, and on leaving). */
+    fun saveProgress(force: Boolean = true) {
+        val cur = item ?: return
+        val r = resolved ?: return
+        if (r.isLive) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSaved < 10_000) return
+        lastSaved = now
+        val pos = player.currentPosition
+        val dur = player.duration.takeIf { d -> d > 0 } ?: (r.durationSec * 1000)
+        if (pos < 5_000) return
+        History.record(
+            cur.copy(
+                title = cur.title.ifBlank { r.title },
+                channel = cur.channel.ifBlank { r.channel },
+                channelUrl = cur.channelUrl ?: r.channelUrl
+            ),
+            pos, dur
+        )
+    }
+
+    /** One line for the stats overlay. */
+    fun stats(): String {
+        val r = resolved ?: return "Loading…"
+        val ahead = ((player.bufferedPosition - player.currentPosition) / 1000).coerceAtLeast(0)
+        val mbps = controller.bandwidthMeter.bitrateEstimate / 1_000_000.0
+        return "Lookup ${r.loadMs} ms (${r.source}) · ${qualityLabel ?: "-"} · " +
+            "%.1f Mbps · %d s buffered".format(mbps, ahead)
     }
 
     /** Called a few times a second. */
     fun tick() {
         position = player.currentPosition
         duration = player.duration.coerceAtLeast(0)
+        if (player.isPlaying) saveProgress(force = false)
         buffered = player.bufferedPosition
         if (toast != null && System.currentTimeMillis() - toastAt > 4000) toast = null
 
@@ -166,13 +249,17 @@ class PlayerState(context: Context) {
         qualityLabel = controller.playingLabel()
     }
 
-    fun release() = controller.release()
+    fun release() {
+        saveProgress()
+        controller.release()
+    }
 }
 
 @Composable
 fun rememberPlayerState(): PlayerState {
     val context = LocalContext.current
-    val state = remember { PlayerState(context) }
+    val scope = rememberCoroutineScope()
+    val state = remember { PlayerState(context, scope) }
     DisposableEffect(Unit) { onDispose { state.release() } }
     return state
 }

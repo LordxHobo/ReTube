@@ -41,6 +41,7 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: ReTube 0.1.${{ github.run_number }}
-          body: Built from ${{ github.sha }}
+          # The commit message becomes the notes shown in ReTube's update screen.
+          body: ${{ github.event.head_commit.message }}
           files: ReTube.apk
           make_latest: true

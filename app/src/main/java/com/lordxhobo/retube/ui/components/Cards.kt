@@ -104,7 +104,8 @@ fun VideoCard(
                 .focusRequester(focusRequester)
                 .fillMaxWidth()
                 .aspectRatio(if (isShort) 9f / 16f else 16f / 9f),
-            shape = if (isChannel) CircleShape else RoundedCornerShape(look.cardRadius)
+            shape = if (isChannel) CircleShape else RoundedCornerShape(look.cardRadius),
+            onFocus = { Prefetch.onFocus(item) }
         ) {
             if (isChannel) {
                 AsyncImage(

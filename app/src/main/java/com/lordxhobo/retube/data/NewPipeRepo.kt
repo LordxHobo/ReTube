@@ -1,5 +1,9 @@
 package com.lordxhobo.retube.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -32,8 +36,11 @@ object NewPipeRepo {
     }
 
     /** Signed-out Home: one row per YouTube chart. Rows that fail are skipped. */
-    fun homeShelves(): List<Shelf> = KIOSKS.mapNotNull { (id, title) ->
-        runCatching { Shelf(title, kiosk(id)) }.getOrNull()?.takeIf { it.items.isNotEmpty() }
+    fun homeShelves(): List<Shelf> = runBlocking {
+        // All charts at once instead of one after another.
+        KIOSKS.map { (id, title) ->
+            async(Dispatchers.IO) { runCatching { Shelf(title, kiosk(id)) }.getOrNull() }
+        }.awaitAll().filterNotNull().filter { it.items.isNotEmpty() }
     }
 
     class SearchPage(val items: List<VideoItem>, val next: Page?)

@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lordxhobo.retube.data.Account
 import com.lordxhobo.retube.data.Feed
+import com.lordxhobo.retube.data.History
+import com.lordxhobo.retube.data.Prefs
 import com.lordxhobo.retube.data.InnerTube
 import com.lordxhobo.retube.data.ItemKind
 import com.lordxhobo.retube.data.NewPipeRepo
@@ -65,8 +67,11 @@ import com.lordxhobo.retube.ui.components.ShelfList
 import com.lordxhobo.retube.ui.components.Thumbnail
 import com.lordxhobo.retube.ui.components.TvFocusable
 import com.lordxhobo.retube.ui.components.VideoGrid
-import com.lordxhobo.retube.ui.components.rememberLoad
+import com.lordxhobo.retube.ui.components.rememberFeed
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,6 +96,20 @@ private fun signedInFeed(browseId: String, untitled: String, pages: Int = 2): Li
     }
     return shelves.map { if (it.title.isEmpty()) it.copy(title = untitled) else it }
 }
+
+/** Runs the row loaders at the same time; rows that fail or come back empty are dropped. */
+fun parallel(vararg loaders: () -> Shelf?): List<Shelf> = runBlocking {
+    loaders.map { l -> async(Dispatchers.IO) { runCatching { l() }.getOrNull() } }
+        .awaitAll().filterNotNull().filter { it.items.isNotEmpty() }
+}
+
+/** History, your playlists, Watch later and Liked videos. */
+fun libraryShelves(): List<Shelf> = parallel(
+    { Shelf("History", InnerTube.browse(InnerTube.HISTORY).shelves.flatMap { it.items }) },
+    { Shelf("Your playlists", InnerTube.browse(InnerTube.PLAYLISTS).shelves.flatMap { it.items }.filter { it.kind == ItemKind.Playlist }) },
+    { Shelf("Watch later", InnerTube.browse(InnerTube.WATCH_LATER).shelves.flatMap { it.items }) },
+    { Shelf("Liked videos", InnerTube.browse(InnerTube.LIKED).shelves.flatMap { it.items }) }
+)
 
 @Composable
 fun <T> LoadView(
@@ -135,13 +154,15 @@ fun HomeTab() {
     val pad = contentPadding()
     val first = remember { FocusRequester() }
 
-    val load = rememberLoad("home:$kiosk:$signed", refresh) {
+    val load = rememberFeed("home:$kiosk:$signed", refresh) {
         when {
             kiosk != null -> listOf(Shelf("", NewPipeRepo.kiosk(kiosk)))
             signed -> signedInFeed(InnerTube.HOME, "More for you")
             else -> NewPipeRepo.homeShelves()
         }
     }
+    // Rows from what you watched in ReTube: instant, no network.
+    val local = remember(History.version, signed) { History.homeRows(includeBecause = !signed) }
 
     val chips: @Composable () -> Unit = {
         LazyRow(
@@ -158,7 +179,8 @@ fun HomeTab() {
 
     Column(Modifier.fillMaxSize()) {
         if (look.style == UiStyle.YouTubeTV || kiosk != null) chips()
-        LoadView(load, { refresh++ }) { shelves ->
+        LoadView(load, { refresh++ }) { loaded ->
+            val shelves = if (kiosk == null) local + loaded else loaded
             if (!startupFocusDone) {
                 LaunchedEffect(shelves) {
                     delay(150)
@@ -240,7 +262,7 @@ private fun Hero(item: VideoItem, context: List<VideoItem>, focus: FocusRequeste
 fun SubscriptionsTab() {
     if (!Account.signedIn) { SignInPrompt("your subscriptions"); return }
     var refresh by remember { mutableIntStateOf(0) }
-    val load = rememberLoad("subs", refresh) { signedInFeed(InnerTube.SUBSCRIPTIONS, "Latest", pages = 3) }
+    val load = rememberFeed("subs", refresh) { signedInFeed(InnerTube.SUBSCRIPTIONS, "Latest", pages = 3) }
     LoadView(load, { refresh++ }) { shelves ->
         if (shelves.isEmpty()) Message("No new videos from your subscriptions")
         else {
@@ -250,7 +272,7 @@ fun SubscriptionsTab() {
             VideoGrid(
                 videos, columns = 4, startPadding = contentPadding(),
                 header = {
-                    if (shorts.isNotEmpty()) ShelfRow(Shelf("Shorts", shorts.take(20)))
+                    if (shorts.isNotEmpty() && !Prefs.hideShorts) ShelfRow(Shelf("Shorts", shorts.take(20)))
                 }
             )
         }
@@ -261,14 +283,17 @@ fun SubscriptionsTab() {
 fun ShortsTab() {
     var refresh by remember { mutableIntStateOf(0) }
     val signed = Account.signedIn
-    val load = rememberLoad("shorts:$signed", refresh) {
-        val fromAccount = if (signed) runCatching {
-            (signedInFeed(InnerTube.HOME, "", 2) + signedInFeed(InnerTube.SUBSCRIPTIONS, "", 1))
-                .flatMap { it.items }.filter { it.kind == ItemKind.Short }
-        }.getOrDefault(emptyList()) else emptyList()
-        (fromAccount + NewPipeRepo.shorts()).distinctBy { it.id }
+    val load = rememberFeed("shorts:$signed", refresh) {
+        // Everything at once, instead of one request after another.
+        val parts = parallel(
+            { if (signed) Shelf("", signedInFeed(InnerTube.HOME, "", 1).flatMap { it.items }) else null },
+            { if (signed) Shelf("", signedInFeed(InnerTube.SUBSCRIPTIONS, "", 1).flatMap { it.items }) else null },
+            { Shelf("", NewPipeRepo.shorts()) }
+        )
+        listOf(Shelf("", parts.flatMap { it.items }.filter { it.kind == ItemKind.Short }.distinctBy { it.id }))
     }
-    LoadView(load, { refresh++ }) { items ->
+    LoadView(load, { refresh++ }) { loaded ->
+        val items = loaded.firstOrNull()?.items ?: emptyList()
         if (items.isEmpty()) Message("No Shorts found")
         else VideoGrid(items, columns = 7, startPadding = contentPadding())
     }
@@ -278,12 +303,15 @@ fun ShortsTab() {
 fun LiveTab() {
     var refresh by remember { mutableIntStateOf(0) }
     val signed = Account.signedIn
-    val load = rememberLoad("live:$signed", refresh) {
-        val subsLive = if (signed) runCatching {
-            signedInFeed(InnerTube.SUBSCRIPTIONS, "", 1).flatMap { it.items }.filter { it.kind == ItemKind.Live }
-        }.getOrDefault(emptyList()) else emptyList()
-        listOf(Shelf("Live from your subscriptions", subsLive), Shelf("Live now", NewPipeRepo.kiosk("live")))
-            .filter { it.items.isNotEmpty() }
+    val load = rememberFeed("live:$signed", refresh) {
+        parallel(
+            {
+                if (signed) Shelf("Live from your subscriptions",
+                    signedInFeed(InnerTube.SUBSCRIPTIONS, "", 1).flatMap { it.items }.filter { it.kind == ItemKind.Live })
+                else null
+            },
+            { Shelf("Live now", NewPipeRepo.kiosk("live")) }
+        )
     }
     LoadView(load, { refresh++ }) { shelves ->
         if (shelves.isEmpty()) Message("Nothing live right now")
@@ -295,16 +323,7 @@ fun LiveTab() {
 fun LibraryTab() {
     if (!Account.signedIn) { SignInPrompt("your history and playlists"); return }
     var refresh by remember { mutableIntStateOf(0) }
-    val load = rememberLoad("library", refresh) {
-        listOfNotNull(
-            runCatching { Shelf("History", InnerTube.browse(InnerTube.HISTORY).shelves.flatMap { it.items }) }.getOrNull(),
-            runCatching { Shelf("Watch later", InnerTube.browse(InnerTube.WATCH_LATER).shelves.flatMap { it.items }) }.getOrNull(),
-            runCatching {
-                Shelf("Playlists", InnerTube.browse(InnerTube.LIBRARY).shelves.flatMap { it.items }
-                    .filter { it.kind == ItemKind.Playlist })
-            }.getOrNull()
-        ).filter { it.items.isNotEmpty() }
-    }
+    val load = rememberFeed("library", refresh) { libraryShelves() }
     LoadView(load, { refresh++ }) { shelves ->
         if (shelves.isEmpty()) Message("Your library is empty")
         else ShelfList(shelves, startPadding = contentPadding(), header = { Spacer(Modifier.height(12.dp)) })

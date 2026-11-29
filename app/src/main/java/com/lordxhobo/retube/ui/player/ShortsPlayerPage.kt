@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import com.lordxhobo.retube.player.StreamResolver
 import com.lordxhobo.retube.ui.Icons
 import com.lordxhobo.retube.ui.LocalLook
 import com.lordxhobo.retube.ui.Nav
@@ -57,8 +58,10 @@ fun ShortsPlayerPage(page: Page.ShortsPlayer) {
     val item = page.items.getOrNull(index) ?: return
 
     LaunchedEffect(index) {
-        state.load(item)
+        // Look up the next two Shorts right away, so moving down is instant.
+        page.items.drop(index + 1).take(2).forEach { StreamResolver.prefetch(it.id) }
         state.player.repeatMode = Player.REPEAT_MODE_ONE
+        state.load(item)
     }
     LaunchedEffect(Unit) {
         delay(60)
@@ -108,11 +111,11 @@ fun ShortsPlayerPage(page: Page.ShortsPlayer) {
                 verticalArrangement = Arrangement.Bottom
             ) {
                 Text(
-                    state.resolved?.info?.name ?: item.title,
+                    state.resolved?.title?.ifBlank { null } ?: item.title,
                     color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 4, overflow = TextOverflow.Ellipsis
                 )
-                val channel = state.resolved?.info?.uploaderName ?: item.channel
+                val channel = state.resolved?.channel?.ifBlank { null } ?: item.channel
                 if (channel.isNotBlank()) Text(channel, color = Color(0xFFBBBBBB), fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Text(
                     "${index + 1} / ${page.items.size}   ▲▼ to browse",

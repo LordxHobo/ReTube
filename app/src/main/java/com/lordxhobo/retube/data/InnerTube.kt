@@ -22,6 +22,8 @@ object InnerTube {
     const val HISTORY = "FEhistory"
     const val WATCH_LATER = "VLWL"
     const val LIBRARY = "FEmy_youtube"
+    const val PLAYLISTS = "FEplaylist_aggregation"
+    const val LIKED = "VLLL"
 
     private fun context(): JSONObject {
         val locale = Locale.getDefault()
@@ -70,6 +72,46 @@ object InnerTube {
     fun browse(browseId: String): Feed {
         val res = call("browse", JSONObject().put("browseId", browseId)) ?: return Feed(emptyList())
         return TvParser.parseFeed(res)
+    }
+
+    /**
+     * Tells YouTube the video was watched, so it lands in your history and shapes your
+     * recommendations. Best effort. Blocking.
+     */
+    fun markWatched(trackingBaseUrl: String) {
+        val token = Account.bearer() ?: return
+        val cpn = (1..16).map { "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".random() }.joinToString("")
+        val sep = if ('?' in trackingBaseUrl) "&" else "?"
+        Http.getText(
+            "$trackingBaseUrl${sep}ver=2&cpn=$cpn&cmt=0&el=detailpage&fs=0&rt=0",
+            mapOf("Authorization" to "Bearer $token", "User-Agent" to TV_UA)
+        )
+    }
+
+    /** The signed-in account's own channel id (UC…), if YouTube tells us. Blocking. */
+    fun ownChannelId(): String? {
+        val name = Account.name
+        for (endpoint in listOf("guide", "browse")) {
+            val body = if (endpoint == "browse") JSONObject().put("browseId", LIBRARY) else JSONObject()
+            val res = runCatching { call(endpoint, body) }.getOrNull() ?: continue
+            var found: String? = null
+            // An entry titled with the account's name that links to a channel.
+            Json.forEach(res, "guideEntryRenderer") { e ->
+                if (found != null) return@forEach
+                val id = (Json.findFirst(e, "browseEndpoint") as? JSONObject)?.optString("browseId") ?: return@forEach
+                val title = Json.text(e.opt("formattedTitle")) ?: Json.text(e.opt("title"))
+                if (id.startsWith("UC") && (name == null || title == name)) found = id
+            }
+            if (found == null) {
+                Json.forEach(res, "avatarLockupRenderer") { e ->
+                    if (found != null) return@forEach
+                    val id = (Json.findFirst(e, "browseEndpoint") as? JSONObject)?.optString("browseId") ?: return@forEach
+                    if (id.startsWith("UC")) found = id
+                }
+            }
+            if (found != null) return found
+        }
+        return null
     }
 
     fun more(continuation: String): Feed {

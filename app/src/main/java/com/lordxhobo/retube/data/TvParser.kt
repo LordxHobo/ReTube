@@ -86,6 +86,19 @@ object TvParser {
         }
         val isShort = reel != null || t.optString("style") == "TILE_STYLE_YTLR_SHORTS"
 
+        // Playlist tiles: open the playlist instead of playing its first video.
+        val contentType = t.optString("contentType")
+        val playlistId = (Json.findFirst(cmd, "watchPlaylistEndpoint") as? JSONObject)?.optString("playlistId")?.ifEmpty { null }
+            ?: watch?.optString("playlistId")?.ifEmpty { null }
+        if (contentType == "TILE_CONTENT_TYPE_PLAYLIST" || (videoId == null && playlistId != null)) {
+            val pid = browseId ?: playlistId?.let { "VL$it" } ?: t.optString("contentId").ifEmpty { null } ?: return null
+            return VideoItem(
+                kind = ItemKind.Playlist, id = pid, title = title,
+                channel = lines.getOrNull(0) ?: "", meta = lines.drop(1).joinToString(" · "),
+                thumbnail = thumbs.lastOrNull()?.optString("url")?.ifEmpty { null }
+            )
+        }
+
         val kind = when {
             videoId != null && isShort -> ItemKind.Short
             videoId != null && live -> ItemKind.Live

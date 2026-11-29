@@ -12,6 +12,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -19,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lordxhobo.retube.BuildConfig
 import com.lordxhobo.retube.data.Account
+import com.lordxhobo.retube.data.History
 import com.lordxhobo.retube.data.Prefs
+import com.lordxhobo.retube.data.Updater
 import com.lordxhobo.retube.data.QUALITY_CHOICES
 import com.lordxhobo.retube.data.SPONSOR_CATEGORIES
 import com.lordxhobo.retube.data.SkipMode
@@ -40,13 +50,25 @@ fun SettingsTab() {
     ) {
         item {
             Setting("Account", if (Account.signedIn) "Signed in as ${Account.name ?: "your Google account"}" else "Not signed in") {
-                if (Account.signedIn) PillButton("Sign out", { Account.signOut(); MemCache.clear() })
+                if (Account.signedIn) PillButton("Sign out", { Account.signOut(); MemCache.clear(); com.lordxhobo.retube.data.FeedStore.clear() })
                 else PillButton("Sign in", { Nav.push(Page.SignIn) }, primary = true)
             }
         }
         item {
-            Setting("Theme", "How ReTube looks. Your place is kept when you switch.") {
+            Setting("Styles", "How ReTube is laid out. Your place is kept when you switch.") {
                 for (s in UiStyle.entries) PillButton(s.label, { Prefs.updateStyle(s) }, selected = Prefs.style == s)
+            }
+        }
+        item {
+            Setting("Theme", null) {
+                PillButton("Dark", { Prefs.updateDark(true) }, selected = Prefs.dark)
+                PillButton("Light", { Prefs.updateDark(false) }, selected = !Prefs.dark)
+            }
+        }
+        item {
+            Setting("Shorts", "Hiding Shorts removes the Shorts tab and Shorts rows everywhere.") {
+                PillButton("Show", { Prefs.updateHideShorts(false) }, selected = !Prefs.hideShorts)
+                PillButton("Hide", { Prefs.updateHideShorts(true) }, selected = Prefs.hideShorts)
             }
         }
         item {
@@ -75,9 +97,17 @@ fun SettingsTab() {
             }
         }
         item {
-            val look = LocalLook.current
-            Text("ReTube ${BuildConfig.VERSION_NAME}", color = look.textDim, fontSize = 12.sp)
+            Setting("Playback stats", "Shows load time, quality, connection speed and buffer while watching.") {
+                PillButton("Off", { Prefs.updateShowStats(false) }, selected = !Prefs.showStats)
+                PillButton("On", { Prefs.updateShowStats(true) }, selected = Prefs.showStats)
+            }
         }
+        item {
+            Setting("Watch history on this TV", "Used for Continue watching and the Because you watched rows.") {
+                PillButton("Clear", { History.clear() })
+            }
+        }
+        item { UpdateSetting() }
     }
 }
 
@@ -90,5 +120,26 @@ private fun Setting(title: String, subtitle: String?, options: @Composable () ->
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
             item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { options() } }
         }
+    }
+}
+
+@Composable
+private fun UpdateSetting() {
+    var status by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Setting("Updates", status ?: "You're on ReTube ${BuildConfig.VERSION_NAME}. New builds are checked on every launch.") {
+        PillButton(if (checking) "Checking…" else "Check for updates", {
+            if (checking) return@PillButton
+            checking = true
+            scope.launch {
+                val result = runCatching { withContext(Dispatchers.IO) { Updater.check() } }
+                checking = false
+                result.onSuccess { info ->
+                    if (info == null) status = "You're on the latest build (${BuildConfig.VERSION_NAME})."
+                    else Nav.push(Page.Update(info))
+                }.onFailure { status = "Couldn't check for updates: ${it.message}" }
+            }
+        })
     }
 }

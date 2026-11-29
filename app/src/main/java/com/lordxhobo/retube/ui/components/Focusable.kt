@@ -87,7 +87,7 @@ fun PillButton(
         onClick = onClick,
         modifier = modifier.height(height),
         shape = shape,
-        ring = false,
+        ring = true,
         background = when {
             primary -> look.accent
             selected -> look.text

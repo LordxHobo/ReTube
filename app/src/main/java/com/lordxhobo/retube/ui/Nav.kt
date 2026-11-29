@@ -17,7 +17,12 @@ sealed class Page {
     data class Channel(val id: String, val name: String) : Page()
     data class Playlist(val browseId: String, val title: String) : Page()
     data object SignIn : Page()
+    data object Profile : Page()
+    data class Update(val info: com.lordxhobo.retube.data.UpdateInfo) : Page()
 }
+
+/** Tabs to show; Shorts can be hidden in Settings. */
+fun visibleTabs(): List<Tab> = Tab.entries.filter { it != Tab.Shorts || !com.lordxhobo.retube.data.Prefs.hideShorts }
 
 object Nav {
     var tab by mutableStateOf(Tab.Home)

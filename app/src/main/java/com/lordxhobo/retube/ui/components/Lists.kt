@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lordxhobo.retube.data.ItemKind
+import com.lordxhobo.retube.data.Prefs
 import com.lordxhobo.retube.data.Shelf
 import com.lordxhobo.retube.data.VideoItem
 import kotlinx.coroutines.delay
@@ -28,13 +30,18 @@ fun ShelfList(
     firstFocus: FocusRequester? = null,
     header: (@Composable () -> Unit)? = null
 ) {
+    val hide = Prefs.hideShorts
+    val shown = if (!hide) shelves else shelves
+        .filter { it.title != "Shorts" }
+        .map { s -> s.copy(items = s.items.filter { it.kind != ItemKind.Short }) }
+        .filter { it.items.isNotEmpty() }
     LazyColumn(
         modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(22.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp)
     ) {
         if (header != null) item("header") { header() }
-        itemsIndexed(shelves, key = { i, s -> "$i-${s.title}" }) { i, shelf ->
+        itemsIndexed(shown, key = { i, s -> "$i-${s.title}" }) { i, shelf ->
             ShelfRow(shelf, startPadding = startPadding, firstFocus = if (i == 0) firstFocus else null)
         }
     }
@@ -51,6 +58,7 @@ fun VideoGrid(
     onEnd: (() -> Unit)? = null,
     header: (@Composable () -> Unit)? = null
 ) {
+    val items = if (Prefs.hideShorts) items.filter { it.kind != ItemKind.Short } else items
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         modifier = modifier.fillMaxSize(),
