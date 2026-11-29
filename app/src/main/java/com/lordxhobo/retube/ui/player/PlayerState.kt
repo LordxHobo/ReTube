@@ -156,7 +156,7 @@ class PlayerState(context: Context) {
         position = target
     }
 
-    fun setSpeed(v: Float) {
+    fun changeSpeed(v: Float) {
         speed = v
         player.setPlaybackSpeed(v)
     }

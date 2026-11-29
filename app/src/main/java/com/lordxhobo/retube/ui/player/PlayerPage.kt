@@ -457,7 +457,7 @@ private fun BoxScope.PanelSheet(
             Panel.Speed -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SPEEDS) { v ->
                     val selected = state.speed == v
-                    PillButton("${trimSpeed(v)}×", { state.setSpeed(v); onClose() }, selected = selected,
+                    PillButton("${trimSpeed(v)}×", { state.changeSpeed(v); onClose() }, selected = selected,
                         modifier = if (selected) Modifier.focusRequester(first) else Modifier)
                 }
             }
