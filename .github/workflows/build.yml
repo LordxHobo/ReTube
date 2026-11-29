@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk ReTube.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReTube-${{ github.run_number }}
+          path: ReTube.apk
+
+      # A release per build, so the Fire TV can download the newest APK from a fixed link:
+      # https://github.com/<you>/ReTube/releases/latest/download/ReTube.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: ReTube 0.1.${{ github.run_number }}
+          body: Built from ${{ github.sha }}
+          files: ReTube.apk
+          make_latest: true

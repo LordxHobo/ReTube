@@ -1,0 +1,80 @@
+package com.lordxhobo.retube.data
+
+import org.json.JSONObject
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Signed-in feeds (Home, Subscriptions, History, Watch later) straight from YouTube's TV
+ * client API, using the account's token. Signed-out content comes from NewPipe instead.
+ */
+object InnerTube {
+    const val TV_UA =
+        "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold " +
+            "(unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 " +
+            "(Amazon, AFTMM, Wireless) com.amazon.firetv.youtube/22.3.r2.v66.0"
+    private const val CLIENT_NAME = "TVHTML5"
+    private const val CLIENT_VERSION = "7.20260901.15.00"
+    private const val BASE = "https://www.youtube.com/youtubei/v1/"
+
+    const val HOME = "FEwhat_to_watch"
+    const val SUBSCRIPTIONS = "FEsubscriptions"
+    const val HISTORY = "FEhistory"
+    const val WATCH_LATER = "VLWL"
+    const val LIBRARY = "FEmy_youtube"
+
+    private fun context(): JSONObject {
+        val locale = Locale.getDefault()
+        val client = JSONObject()
+            .put("clientName", CLIENT_NAME)
+            .put("clientVersion", CLIENT_VERSION)
+            .put("clientScreen", "WATCH")
+            .put("userAgent", TV_UA)
+            .put("browserName", "Cobalt")
+            .put("browserVersion", "22.lts.3.306369-gold")
+            .put("tvAppInfo", JSONObject()
+                .put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION")
+                .put("zylonLeftNav", true))
+            .put("webpSupport", false)
+            .put("animatedWebpSupport", true)
+            .put("hl", locale.language.ifBlank { "en" })
+            .put("gl", locale.country.ifBlank { "US" })
+            .put("utcOffsetMinutes", TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000)
+        return JSONObject()
+            .put("client", client)
+            .put("user", JSONObject().put("enableSafetyMode", false).put("lockedSafetyMode", false))
+    }
+
+    /** POSTs to an InnerTube endpoint as the TV app. Returns null when not signed in. Blocking. */
+    fun call(endpoint: String, body: JSONObject): JSONObject? {
+        val token = Account.bearer() ?: return null
+        body.put("context", context())
+        body.put("racyCheckOk", true)
+        body.put("contentCheckOk", true)
+        val (code, text) = Http.postJson(
+            "$BASE$endpoint?prettyPrint=false",
+            body.toString(),
+            mapOf(
+                "Authorization" to "Bearer $token",
+                "User-Agent" to TV_UA,
+                "X-Youtube-Client-Name" to "7",
+                "X-Youtube-Client-Version" to CLIENT_VERSION,
+                "Origin" to "https://www.youtube.com",
+                "Referer" to "https://www.youtube.com/tv"
+            )
+        )
+        if (code !in 200..299) throw IllegalStateException("YouTube returned HTTP $code")
+        return JSONObject(text)
+    }
+
+    fun browse(browseId: String): Feed {
+        val res = call("browse", JSONObject().put("browseId", browseId)) ?: return Feed(emptyList())
+        return TvParser.parseFeed(res)
+    }
+
+    fun more(continuation: String): Feed {
+        val res = call("browse", JSONObject().put("continuation", continuation)) ?: return Feed(emptyList())
+        return TvParser.parseFeed(res)
+    }
+
+}
