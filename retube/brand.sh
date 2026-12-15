@@ -30,6 +30,10 @@ sed -i "s/org\.smarttube\.stable/$APP_ID/g" \
     leanbackassistant/src/ststable/res/xml/searchable.xml \
     leanbackassistant/src/ststable/res/values/strings.xml
 
+# No crash reports to SmartTube's Firebase project. Its config only knows SmartTube's own
+# app ids, which also fails the build for ours. Without the file, Gradle skips Firebase.
+rm -f smarttubetv/google-services.json
+
 # Version: SmartTube's version name + our build number; our own increasing version code
 UPSTREAM=$(grep -m1 'versionName "' smarttubetv/build.gradle | sed 's/.*versionName "\(.*\)".*/\1/')
 VERSION_NAME="$UPSTREAM-retube.$BUILD"
