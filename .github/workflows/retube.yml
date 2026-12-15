@@ -1,0 +1,63 @@
+name: Build ReTube
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Brand as ReTube
+        run: bash retube/brand.sh "${{ github.repository }}" "${{ github.run_number }}"
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleStstableRelease --stacktrace
+
+      - name: Collect APKs
+        run: |
+          out=smarttubetv/build/outputs/apk/ststable/release
+          ls -la $out
+          cp $out/*_armeabi-v7a.apk ReTube_armeabi-v7a.apk
+          cp $out/*_arm64-v8a.apk ReTube_arm64-v8a.apk
+          cp $out/*_universal.apk ReTube_universal.apk
+
+      - name: Update manifest
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: python3 retube/manifest.py "${{ github.repository }}" "$VERSION_NAME" "$VERSION_CODE"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReTube-${{ env.VERSION_NAME }}
+          path: ReTube_*.apk
+
+      # The app's updater always reads .../releases/download/latest/retube.json
+      - name: Publish to the latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ReTube (latest build)
+          body: ReTube ${{ env.VERSION_NAME }}, built from ${{ github.sha }}
+          make_latest: true
+          files: |
+            ReTube_armeabi-v7a.apk
+            ReTube_arm64-v8a.apk
+            ReTube_universal.apk
+            retube.json
