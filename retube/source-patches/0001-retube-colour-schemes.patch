@@ -1,46 +1,121 @@
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
+index 8f7ddb0..5ed252c 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
+@@ -49,6 +49,8 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
+         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+ 
+         appendTopButtonsCategory(settingsPresenter);
++        appendReTubeStyles(settingsPresenter);
++        appendReTubeTheme(settingsPresenter);
+         appendColorScheme(settingsPresenter);
+         if (Build.VERSION.SDK_INT > 19) {
+             appendCardTextScrollSpeed(settingsPresenter);
+@@ -88,6 +90,48 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
+         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.various_buttons), options);
+     }
+ 
++    // ReTube: styles x themes map onto four colour schemes, starting at COLOR_SCHEME_RETUBE
++    private void appendReTubeStyles(AppDialogPresenter settingsPresenter) {
++        int current = getReTubeSchemeIndex();
++        int[] names = {R.string.retube_style_modern, R.string.retube_style_drift};
++        List<OptionItem> options = new ArrayList<>();
++
++        for (int i = 0; i < names.length; i++) {
++            final int style = i;
++            options.add(UiOptionItem.from(getContext().getString(names[i]),
++                    option -> applyReTubeScheme(style, Math.max(getReTubeSchemeIndex(), 0) % 2),
++                    current >= 0 && current / 2 == style));
++        }
++
++        settingsPresenter.appendRadioCategory(getContext().getString(R.string.retube_styles), options);
++    }
++
++    private void appendReTubeTheme(AppDialogPresenter settingsPresenter) {
++        int current = getReTubeSchemeIndex();
++        int[] names = {R.string.retube_theme_dark, R.string.retube_theme_light};
++        List<OptionItem> options = new ArrayList<>();
++
++        for (int i = 0; i < names.length; i++) {
++            final int theme = i;
++            options.add(UiOptionItem.from(getContext().getString(names[i]),
++                    option -> applyReTubeScheme(Math.max(getReTubeSchemeIndex(), 0) / 2, theme),
++                    current >= 0 && current % 2 == theme));
++        }
++
++        settingsPresenter.appendRadioCategory(getContext().getString(R.string.retube_theme), options);
++    }
++
++    /** 0..3 for the ReTube schemes, -1 when one of SmartTube's own schemes is picked. */
++    private int getReTubeSchemeIndex() {
++        int index = mMainUIData.getColorSchemes().indexOf(mMainUIData.getColorScheme()) - MainUIData.COLOR_SCHEME_RETUBE;
++        return index >= 0 && index < 4 ? index : -1;
++    }
++
++    private void applyReTubeScheme(int style, int theme) {
++        mMainUIData.setColorScheme(mMainUIData.getColorSchemes().get(MainUIData.COLOR_SCHEME_RETUBE + style * 2 + theme));
++        mRestartApp = true;
++    }
++
+     private void appendColorScheme(AppDialogPresenter settingsPresenter) {
+         List<ColorScheme> colorSchemes = mMainUIData.getColorSchemes();
+ 
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
-index 8ad0b52..15332ca 100644
+index 8ad0b52..c69bd4d 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
-@@ -100,6 +100,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+@@ -100,6 +100,8 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
      private int mCardTitleLinesNum;
      private float mUIScale;
      private float mVideoGridScale;
-+    private static final int COLOR_SCHEME_RETUBE = 8;
++    /** Index of the first ReTube scheme: Modern dark, Modern light, Drift dark, Drift light. */
++    public static final int COLOR_SCHEME_RETUBE = 8;
      private final List<ColorScheme> mColorSchemes = new ArrayList<>();
      private int mColorSchemeIndex;
      private int mChannelCategorySorting;
-@@ -421,6 +422,19 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+@@ -421,6 +423,31 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
                  "App.Theme.Leanback.Blue.OLED.Browse",
                  "App.Theme.Leanback.Blue.Preferences",
                  mContext));
-+        // ReTube
++        // ReTube (keep this order, see COLOR_SCHEME_RETUBE)
 +        mColorSchemes.add(new ColorScheme(
-+                R.string.color_scheme_retube,
-+                "App.Theme.ReTube.Player",
-+                "App.Theme.ReTube.Browse",
-+                "App.Theme.ReTube.Preferences",
++                R.string.color_scheme_retube_modern_dark,
++                "App.Theme.ReTube.Modern.Player",
++                "App.Theme.ReTube.Modern.Browse",
++                "App.Theme.ReTube.Modern.Preferences",
 +                mContext));
 +        mColorSchemes.add(new ColorScheme(
-+                R.string.color_scheme_retube_red,
-+                "App.Theme.ReTube.Red.Player",
-+                "App.Theme.ReTube.Red.Browse",
-+                "App.Theme.ReTube.Preferences",
++                R.string.color_scheme_retube_modern_light,
++                "App.Theme.ReTube.Modern.Player",
++                "App.Theme.ReTube.Modern.Light.Browse",
++                "App.Theme.ReTube.Modern.Preferences",
++                mContext));
++        mColorSchemes.add(new ColorScheme(
++                R.string.color_scheme_retube_drift_dark,
++                "App.Theme.ReTube.Drift.Player",
++                "App.Theme.ReTube.Drift.Browse",
++                "App.Theme.ReTube.Drift.Preferences",
++                mContext));
++        mColorSchemes.add(new ColorScheme(
++                R.string.color_scheme_retube_drift_light,
++                "App.Theme.ReTube.Drift.Player",
++                "App.Theme.ReTube.Drift.Light.Browse",
++                "App.Theme.ReTube.Drift.Preferences",
 +                mContext));
      }
  
      private void restoreState() {
-@@ -431,7 +445,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+@@ -431,7 +458,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
          //mIsCardAnimatedPreviewsEnabled = Helpers.parseBoolean(split, 0, true);
          mVideoGridScale = Helpers.parseFloat(split, 1, 1.0f); // 4 cards in a row
          mUIScale = Helpers.parseFloat(split, 2, 1.0f);
 -        mColorSchemeIndex = Helpers.parseInt(split, 3, 1);
-+        mColorSchemeIndex = Helpers.parseInt(split, 3, COLOR_SCHEME_RETUBE); // ReTube
++        mColorSchemeIndex = Helpers.parseInt(split, 3, COLOR_SCHEME_RETUBE); // ReTube Modern (dark)
          mIsCardMultilineTitleEnabled = Helpers.parseBoolean(split, 4, true);
          mChannelCategorySorting = Helpers.parseInt(split, 5, CHANNEL_SORTING_LAST_VIEWED);
          mPlaylistsStyle = Helpers.parseInt(split, 6, PLAYLISTS_STYLE_GRID);
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
-index ec6b706..d5cdd9b 100644
+index ec6b706..0e2b17a 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
 @@ -22,6 +22,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
@@ -51,7 +126,14 @@ index ec6b706..d5cdd9b 100644
  import com.liskovsoft.smartyoutubetv2.tv.presenter.base.LongClickPresenter;
  import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
  import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
-@@ -49,7 +50,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
+@@ -43,13 +44,13 @@ public class ChannelCardPresenter extends LongClickPresenter {
+         mDefaultBackgroundColor =
+                 ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardDefaultBackground));
+         mDefaultTextColor =
+-                ContextCompat.getColor(context, R.color.card_default_text);
++                ReTubeTheme.color(context, R.attr.cardDefaultTextColor, R.color.card_default_text);
+         mNewContentBackgroundColor =
+                 ContextCompat.getColor(context, R.color.dark_red);
          mSelectedBackgroundColor =
                  ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardSelectedBackground));
          mSelectedTextColor =
@@ -60,8 +142,38 @@ index ec6b706..d5cdd9b 100644
  
          updateDimensions(context);
  
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
+index 4de27ee..7ad3f09 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
+@@ -22,6 +22,7 @@ import com.bumptech.glide.request.RequestListener;
+ import com.bumptech.glide.request.target.Target;
+ import com.liskovsoft.sharedutils.mylogger.Log;
+ import com.liskovsoft.smartyoutubetv2.tv.R;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme;
+ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
+ 
+ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+@@ -83,6 +84,17 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+         if (label != null) {
+             label.setText(headerItem.getName());
+         }
++
++        // ReTube: sidebar colours for the current style (SmartTube's own schemes are unaffected)
++        Integer sidebarColor = ReTubeTheme.optColor(rootView.getContext(), R.attr.sidebarTextColor);
++        if (sidebarColor != null) {
++            if (label != null) {
++                label.setTextColor(sidebarColor);
++            }
++            if (iconView != null && mIconUrl == null) {
++                iconView.setColorFilter(sidebarColor);
++            }
++        }
+     }
+ 
+     @Override
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
-index 686ad7b..c867557 100644
+index 686ad7b..7d7b2e6 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 @@ -24,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -72,32 +184,46 @@ index 686ad7b..c867557 100644
  import com.liskovsoft.smartyoutubetv2.tv.presenter.base.LongClickPresenter;
  import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
  import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview.ComplexImageCardView;
-@@ -39,6 +40,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+@@ -39,6 +40,8 @@ public class VideoCardPresenter extends LongClickPresenter {
      private int mDefaultTextColor = -1;
      private int mSelectedBackgroundColor = -1;
      private int mSelectedTextColor = -1;
 +    private int mContentTextColor = -1;
++    private int mFocusOutlineRes;
      private int mCardPreviewType;
      private int mThumbQuality;
      private int mWidth;
-@@ -55,7 +57,10 @@ public class VideoCardPresenter extends LongClickPresenter {
+@@ -51,11 +54,14 @@ public class VideoCardPresenter extends LongClickPresenter {
+         mDefaultBackgroundColor =
+             ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardDefaultBackground));
+         mDefaultTextColor =
+-                ContextCompat.getColor(context, R.color.card_default_text);
++                ReTubeTheme.color(context, R.attr.cardDefaultTextColor, R.color.card_default_text);
          mSelectedBackgroundColor =
                  ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardSelectedBackground));
          mSelectedTextColor =
 -                ContextCompat.getColor(context, R.color.card_selected_text_grey);
 +                ReTubeTheme.color(context, R.attr.cardSelectedTextColor, R.color.card_selected_text_grey);
-+
 +        mContentTextColor =
 +                ReTubeTheme.color(context, R.attr.cardContentTextColor, R.color.card_default_text);
++        mFocusOutlineRes = ReTubeTheme.drawableRes(context, R.attr.cardFocusOutline);
  
          mCardPreviewType = getCardPreviewType(context);
          mThumbQuality = getThumbQuality(context);
-@@ -112,7 +117,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+@@ -112,7 +118,15 @@ public class VideoCardPresenter extends LongClickPresenter {
          }
          TextView contentText = view.findViewById(R.id.content_text);
          if (contentText != null) {
 -            contentText.setTextColor(textColor);
 +            contentText.setTextColor(selected ? textColor : mContentTextColor);
++        }
++
++        // ReTube: outline around the focused thumbnail
++        if (VERSION.SDK_INT >= 23 && mFocusOutlineRes != 0) {
++            View image = view.findViewById(R.id.main_image_wrapper);
++            if (image != null) {
++                image.setForeground(selected ? ContextCompat.getDrawable(view.getContext(), mFocusOutlineRes) : null);
++            }
          }
      }
  
