@@ -15,7 +15,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
 import androidx.leanback.app.BrowseSupportFragment;
+import androidx.leanback.app.HeadersSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ObjectAdapter;
@@ -30,7 +32,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.SectionHeaderItem;
  * ReTube navigation on the home screen, picked by the style:
  * <ul>
  *     <li>Modern: a slim icon-only rail on the left that stays visible while browsing videos.
- *     Pressing Left still opens the full sidebar.</li>
+ *     Pressing Left focuses the rail itself (SmartTube's sidebar, restyled to the same icons).</li>
  *     <li>Drift: a pill bar in the top bar. Press Up to reach it, Left/Right to move,
  *     OK to switch section. Pressing Left from the videos still opens the sidebar.</li>
  * </ul>
@@ -56,6 +58,7 @@ public final class ReTubeNav {
     private final int mFocusBackground;
     private final int mFocusTextColor;
 
+    private ReTubeHero mHero;
     private ScrollView mRail;
     private LinearLayout mRailItems;
     private PillBar mPills;
@@ -99,6 +102,8 @@ public final class ReTubeNav {
         } else if (mStyle == NAV_PILLS) {
             createPills();
         }
+
+        mHero = ReTubeHero.attach(mFragment, mRoot);
 
         mSections.registerObserver(new ObjectAdapter.DataObserver() {
             @Override
@@ -144,7 +149,7 @@ public final class ReTubeNav {
         mRailItems = new LinearLayout(mContext);
         mRailItems.setOrientation(LinearLayout.VERTICAL);
         mRailItems.setGravity(Gravity.CENTER_HORIZONTAL);
-        mRailItems.setPadding(0, dp(96), 0, dp(24));
+        mRailItems.setPadding(0, railTop(), 0, dp(480));
         mRail.addView(mRailItems, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -186,8 +191,42 @@ public final class ReTubeNav {
         final View selectedItem = selected >= 0 && selected < mRailItems.getChildCount() ? mRailItems.getChildAt(selected) : null;
 
         if (selectedItem != null) {
-            mRail.post(() -> mRail.smoothScrollTo(0, Math.max(0, selectedItem.getTop() - dp(120))));
+            mRail.post(() -> mRail.smoothScrollTo(0, Math.max(0, selectedItem.getTop() - railTop())));
         }
+    }
+
+    /** Where the current section's icon sits, same spot as in SmartTube's sidebar (browseRowsMarginTop) */
+    private int railTop() {
+        TypedValue value = new TypedValue();
+        if (mContext.getTheme().resolveAttribute(R.attr.browseRowsMarginTop, value, true)
+                && value.type == TypedValue.TYPE_DIMENSION) {
+            return (int) value.getDimension(mContext.getResources().getDisplayMetrics());
+        }
+        return mContext.getResources().getDimensionPixelSize(R.dimen.lb_browse_rows_margin_top);
+    }
+
+    /** SmartTube's sidebar becomes the rail: same width, icons only (see styleRailHeader) */
+    private void fixHeadersWidth() {
+        HeadersSupportFragment headers = mFragment.getHeadersSupportFragment();
+        View headersView = headers != null ? headers.getView() : null;
+
+        if (headersView == null) {
+            return;
+        }
+
+        int width = dp(RAIL_WIDTH_DP);
+        setWidth(headersView, width);
+        setWidth(headersView.findViewById(R.id.browse_headers), width);
+    }
+
+    private static void setWidth(View view, int width) {
+        if (view == null || view.getLayoutParams() == null || view.getLayoutParams().width == width) {
+            return;
+        }
+
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        params.width = width;
+        view.setLayoutParams(params);
     }
 
     /** Videos start right of the rail while the full sidebar is closed */
@@ -274,8 +313,7 @@ public final class ReTubeNav {
             pill.setBackground(null);
             pill.setTextColor(mTextColor);
         }
-        pill.setTypeface(android.graphics.Typeface.create(
-                isSelected || hasFocus ? "sans-serif-medium" : "sans-serif", android.graphics.Typeface.NORMAL));
+        pill.setTypeface(getFont(mContext, isSelected || hasFocus));
     }
 
     /**
@@ -394,8 +432,79 @@ public final class ReTubeNav {
         }
 
         if (mRail != null) {
+            fixHeadersWidth();
             updateRailState();
         }
+
+        if (mHero != null) {
+            mHero.onHeadersShown(mFragment.isShowingHeaders());
+        }
+    }
+
+    /** Called by IconHeaderItemPresenter in the Modern style: the sidebar item is just its icon */
+    public static void styleRailHeader(View header) {
+        Context context = header.getContext();
+        View label = header.findViewById(R.id.header_label);
+
+        if (label != null) {
+            label.setVisibility(View.GONE);
+        }
+
+        View icon = header.findViewById(R.id.header_icon);
+
+        if (icon != null && icon.getLayoutParams() != null) {
+            int size = dp(context, 24);
+            icon.getLayoutParams().width = size;
+            icon.getLayoutParams().height = size;
+        }
+
+        int padding = dp(context, 10);
+        header.setPadding(padding, padding, padding, padding);
+        GradientDrawable background = rounded(
+                ReTubeTheme.color(context, R.attr.navSelectedBackground, R.color.card_selected_background_white), dp(context, 12));
+        background.setAlpha(0);
+        header.setBackground(background);
+        header.setAlpha(1f);
+    }
+
+    /** Modern rail: the focused/selected icon gets the light square, like the rail while browsing */
+    public static void onRailHeaderSelectLevel(View header, float level) {
+        Context context = header.getContext();
+        header.setAlpha(1f);
+
+        if (header.getBackground() != null) {
+            header.getBackground().setAlpha((int) (255 * level));
+        }
+
+        View icon = header.findViewById(R.id.header_icon);
+
+        if (icon instanceof ImageView && !Boolean.TRUE.equals(icon.getTag(R.id.retube_rail))) {
+            int color = level > 0.5f
+                    ? ReTubeTheme.color(context, R.attr.navSelectedTextColor, R.color.card_selected_text_grey)
+                    : ReTubeTheme.color(context, R.attr.navTextColor, R.color.card_default_text);
+            ((ImageView) icon).setColorFilter(color);
+            icon.setAlpha(0.7f + 0.3f * level);
+        }
+    }
+
+    private static int dp(Context context, int value) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics());
+    }
+
+    /** Inter (bundled) on Android 8+, system font before */
+    static android.graphics.Typeface getFont(Context context, boolean strong) {
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            try {
+                android.graphics.Typeface font = ResourcesCompat.getFont(context,
+                        strong ? R.font.retube_inter_semibold : R.font.retube_inter_regular);
+                if (font != null) {
+                    return font;
+                }
+            } catch (Exception e) {
+                // fall back to the system font
+            }
+        }
+        return android.graphics.Typeface.create(strong ? "sans-serif-medium" : "sans-serif", android.graphics.Typeface.NORMAL);
     }
 
     private HeaderItem getHeader(int index) {
@@ -423,7 +532,7 @@ public final class ReTubeNav {
         icon.setAlpha(0.4f);
     }
 
-    private static GradientDrawable rounded(int color, int radius) {
+    static GradientDrawable rounded(int color, int radius) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
         drawable.setCornerRadius(radius);

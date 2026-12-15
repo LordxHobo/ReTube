@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drift fonts. Font resources in styles need Android 8+; older devices use the system font (values/). -->
+<resources>
+    <style name="ReTube.Card.TitleText.Drift" parent="ReTube.Card.TitleText">
+        <item name="android:fontFamily">@font/retube_inter_semibold</item>
+    </style>
+    <style name="ReTube.RowHeaderText.Drift" parent="TextAppearance.Leanback.Row.Header">
+        <item name="android:fontFamily">@font/retube_space_grotesk_bold</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/retube_drift_text</item>
+    </style>
+</resources>

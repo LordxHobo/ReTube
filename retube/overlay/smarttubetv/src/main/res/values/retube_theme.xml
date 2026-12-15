@@ -19,6 +19,10 @@
     <attr name="navBarBackground" format="reference"/>
     <attr name="navFocusBackground" format="reference"/>
     <attr name="navFocusTextColor" format="reference"/>
+    <!-- 0 = video cards show only the title (Drift), 1 = title + channel/views line -->
+    <attr name="cardShowContent" format="integer"/>
+    <!-- 1 = big preview of the focused video above the rows (Drift) -->
+    <attr name="retubeHero" format="integer"/>
 
     <color name="retube_accent">#FF0033</color>
 
@@ -65,6 +69,21 @@
         <item name="android:paddingEnd">4dp</item>
         <item name="android:paddingTop">10dp</item>
         <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <!-- Drift card title (Inter on Android 8+, see values-v26) -->
+    <style name="ReTube.Card.TitleText.Drift" parent="ReTube.Card.TitleText">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="ReTube.Card.Title.Drift" parent="ReTube.Card.Title">
+        <item name="android:textAppearance">@style/ReTube.Card.TitleText.Drift</item>
+    </style>
+
+    <!-- Modern: the sidebar becomes a slim icon rail -->
+    <style name="ReTube.RailHeaders" parent="BrowseHeaderStyle">
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:verticalSpacing">10dp</item>
     </style>
 
     <style name="ReTube.RowHeaderText.Modern" parent="TextAppearance.Leanback.Row.Header">
@@ -124,6 +143,8 @@
         <item name="navBarBackground">@color/retube_modern_surface</item>
         <item name="navFocusBackground">@color/retube_accent</item>
         <item name="navFocusTextColor">@color/retube_modern_text</item>
+        <item name="browseRowsMarginStart">64dp</item>
+        <item name="headersVerticalGridStyle">@style/ReTube.RailHeaders</item>
     </style>
     <style name="App.Theme.ReTube.Modern.Player" parent="App.Theme.Leanback.Player">
         <item name="playbackProgressPrimaryColor">@color/retube_accent</item>
@@ -187,6 +208,11 @@
         <item name="navBarBackground">@color/retube_drift_side</item>
         <item name="navFocusBackground">@color/retube_accent</item>
         <item name="navFocusTextColor">@color/retube_drift_bg</item>
+        <item name="retubeHero">1</item>
+        <item name="cardShowContent">0</item>
+        <item name="browseRowsMarginStart">@dimen/lb_browse_rows_margin_start</item>
+        <item name="headersVerticalGridStyle">@style/BrowseHeaderStyle</item>
+        <item name="imageCardViewTitleStyle">@style/ReTube.Card.Title.Drift</item>
     </style>
     <style name="App.Theme.ReTube.Drift.Player" parent="App.Theme.ReTube.Modern.Player">
         <item name="playbackControlsIconHighlightColor">@color/retube_accent</item>
@@ -198,6 +224,8 @@
         <item name="cardContentTextColor">@color/retube_drift_sub</item>
         <item name="cardFocusOutline">@drawable/retube_focus_outline_accent</item>
         <item name="rowHeaderStyle">@style/ReTube.RowHeader.Drift</item>
+        <item name="cardShowContent">0</item>
+        <item name="imageCardViewTitleStyle">@style/ReTube.Card.Title.Drift</item>
     </style>
     <style name="App.Theme.ReTube.Drift.Preferences" parent="App.Theme.Leanback.Preferences">
         <item name="android:colorPrimary" tools:targetApi="21">@color/retube_drift_side</item>

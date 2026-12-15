@@ -143,18 +143,40 @@ index ec6b706..0e2b17a 100644
          updateDimensions(context);
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
-index 4de27ee..7ad3f09 100644
+index 4de27ee..f5bda9c 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/IconHeaderItemPresenter.java
-@@ -22,6 +22,7 @@ import com.bumptech.glide.request.RequestListener;
+@@ -22,6 +22,8 @@ import com.bumptech.glide.request.RequestListener;
  import com.bumptech.glide.request.target.Target;
  import com.liskovsoft.sharedutils.mylogger.Log;
  import com.liskovsoft.smartyoutubetv2.tv.R;
 +import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeNav;
  import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
  
  public class IconHeaderItemPresenter extends RowHeaderPresenter {
-@@ -83,6 +84,17 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+@@ -30,6 +32,7 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+     private final int mResId;
+     private final String mIconUrl;
+     private Drawable mDefaultIcon;
++    private boolean mRailMode;
+ 
+     public IconHeaderItemPresenter(int resId, String iconUrl) {
+         mResId = resId;
+@@ -47,6 +50,12 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+         View view = inflater.inflate(R.layout.icon_header_item, null);
+         view.setAlpha(mUnselectedAlpha); // Initialize icons to be at half-opacity.
+ 
++        // ReTube: in the Modern style the sidebar is a slim rail with icons only
++        mRailMode = ReTubeTheme.intAttr(viewGroup.getContext(), R.attr.retubeNav, 0) == 1;
++        if (mRailMode) {
++            ReTubeNav.styleRailHeader(view);
++        }
++
+         return new ViewHolder(view);
+     }
+ 
+@@ -83,6 +92,24 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
          if (label != null) {
              label.setText(headerItem.getName());
          }
@@ -169,11 +191,29 @@ index 4de27ee..7ad3f09 100644
 +                iconView.setColorFilter(sidebarColor);
 +            }
 +        }
++
++        if (mRailMode) {
++            if (iconView != null) {
++                iconView.setTag(R.id.retube_rail, mIconUrl != null); // don't tint channel avatars
++            }
++            ReTubeNav.onRailHeaderSelectLevel(rootView, ((RowHeaderPresenter.ViewHolder) viewHolder).getSelectLevel());
++        }
      }
  
      @Override
+@@ -94,6 +121,10 @@ public class IconHeaderItemPresenter extends RowHeaderPresenter {
+     // mUnselectAlpha, and also assumes the xml inflation will return a RowHeaderView.
+     @Override
+     protected void onSelectLevelChanged(RowHeaderPresenter.ViewHolder holder) {
++        if (mRailMode) {
++            ReTubeNav.onRailHeaderSelectLevel(holder.view, holder.getSelectLevel());
++            return;
++        }
+         holder.view.setAlpha(mUnselectedAlpha + holder.getSelectLevel() *
+                 (1.0f - mUnselectedAlpha));
+     }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
-index 686ad7b..7d7b2e6 100644
+index 686ad7b..08285ee 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 @@ -24,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -210,6 +250,15 @@ index 686ad7b..7d7b2e6 100644
  
          mCardPreviewType = getCardPreviewType(context);
          mThumbQuality = getThumbQuality(context);
+@@ -83,7 +89,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+         cardView.setFocusableInTouchMode(true);
+         cardView.enableBadge(isBadgeEnabled());
+         cardView.enableTitle(isTitleEnabled());
+-        cardView.enableContent(isContentEnabled());
++        cardView.enableContent(isContentEnabled() && ReTubeTheme.intAttr(context, R.attr.cardShowContent, 1) != 0);
+         cardView.setBackgroundColor(mDefaultBackgroundColor); // background is temporarily visible during animations
+         //if (VERSION.SDK_INT >= 23 && MainUIData.instance(context).isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS)) {
+         //    cardView.setForeground(ContextCompat.getDrawable(context, R.drawable.lb_card_outline));
 @@ -112,7 +118,15 @@ public class VideoCardPresenter extends LongClickPresenter {
          }
          TextView contentText = view.findViewById(R.id.content_text);
