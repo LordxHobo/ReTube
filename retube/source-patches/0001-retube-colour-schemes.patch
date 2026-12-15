@@ -1,0 +1,103 @@
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
+index 8ad0b52..15332ca 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
+@@ -100,6 +100,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+     private int mCardTitleLinesNum;
+     private float mUIScale;
+     private float mVideoGridScale;
++    private static final int COLOR_SCHEME_RETUBE = 8;
+     private final List<ColorScheme> mColorSchemes = new ArrayList<>();
+     private int mColorSchemeIndex;
+     private int mChannelCategorySorting;
+@@ -421,6 +422,19 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+                 "App.Theme.Leanback.Blue.OLED.Browse",
+                 "App.Theme.Leanback.Blue.Preferences",
+                 mContext));
++        // ReTube
++        mColorSchemes.add(new ColorScheme(
++                R.string.color_scheme_retube,
++                "App.Theme.ReTube.Player",
++                "App.Theme.ReTube.Browse",
++                "App.Theme.ReTube.Preferences",
++                mContext));
++        mColorSchemes.add(new ColorScheme(
++                R.string.color_scheme_retube_red,
++                "App.Theme.ReTube.Red.Player",
++                "App.Theme.ReTube.Red.Browse",
++                "App.Theme.ReTube.Preferences",
++                mContext));
+     }
+ 
+     private void restoreState() {
+@@ -431,7 +445,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+         //mIsCardAnimatedPreviewsEnabled = Helpers.parseBoolean(split, 0, true);
+         mVideoGridScale = Helpers.parseFloat(split, 1, 1.0f); // 4 cards in a row
+         mUIScale = Helpers.parseFloat(split, 2, 1.0f);
+-        mColorSchemeIndex = Helpers.parseInt(split, 3, 1);
++        mColorSchemeIndex = Helpers.parseInt(split, 3, COLOR_SCHEME_RETUBE); // ReTube
+         mIsCardMultilineTitleEnabled = Helpers.parseBoolean(split, 4, true);
+         mChannelCategorySorting = Helpers.parseInt(split, 5, CHANNEL_SORTING_LAST_VIEWED);
+         mPlaylistsStyle = Helpers.parseInt(split, 6, PLAYLISTS_STYLE_GRID);
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
+index ec6b706..d5cdd9b 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
+@@ -22,6 +22,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
+ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+ import com.liskovsoft.smartyoutubetv2.tv.R;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme;
+ import com.liskovsoft.smartyoutubetv2.tv.presenter.base.LongClickPresenter;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
+ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
+@@ -49,7 +50,7 @@ public class ChannelCardPresenter extends LongClickPresenter {
+         mSelectedBackgroundColor =
+                 ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardSelectedBackground));
+         mSelectedTextColor =
+-                ContextCompat.getColor(context, R.color.card_selected_text_grey);
++                ReTubeTheme.color(context, R.attr.cardSelectedTextColor, R.color.card_selected_text_grey);
+ 
+         updateDimensions(context);
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
+index 686ad7b..c867557 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
+@@ -24,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+ import com.liskovsoft.smartyoutubetv2.common.utils.ClickbaitRemover;
+ import com.liskovsoft.smartyoutubetv2.tv.R;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme;
+ import com.liskovsoft.smartyoutubetv2.tv.presenter.base.LongClickPresenter;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview.ComplexImageCardView;
+@@ -39,6 +40,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+     private int mDefaultTextColor = -1;
+     private int mSelectedBackgroundColor = -1;
+     private int mSelectedTextColor = -1;
++    private int mContentTextColor = -1;
+     private int mCardPreviewType;
+     private int mThumbQuality;
+     private int mWidth;
+@@ -55,7 +57,10 @@ public class VideoCardPresenter extends LongClickPresenter {
+         mSelectedBackgroundColor =
+                 ContextCompat.getColor(context, Helpers.getThemeAttr(context, R.attr.cardSelectedBackground));
+         mSelectedTextColor =
+-                ContextCompat.getColor(context, R.color.card_selected_text_grey);
++                ReTubeTheme.color(context, R.attr.cardSelectedTextColor, R.color.card_selected_text_grey);
++
++        mContentTextColor =
++                ReTubeTheme.color(context, R.attr.cardContentTextColor, R.color.card_default_text);
+ 
+         mCardPreviewType = getCardPreviewType(context);
+         mThumbQuality = getThumbQuality(context);
+@@ -112,7 +117,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+         }
+         TextView contentText = view.findViewById(R.id.content_text);
+         if (contentText != null) {
+-            contentText.setTextColor(textColor);
++            contentText.setTextColor(selected ? textColor : mContentTextColor);
+         }
+     }
+ 

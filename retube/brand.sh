@@ -10,8 +10,19 @@ REPO="${1:?owner/repo}"
 BUILD="${2:-1}"
 APP_ID="com.lordxhobo.retube2"   # its own app, so it installs next to SmartTube and the old ReTube
 
-# Name, icon, banner and logos
+# New files: name, icon, banner, logos, ReTube colour schemes
 cp -r retube/overlay/. .
+
+# Small edits to SmartTube's own code (whitespace-tolerant: some of its files use Windows line endings). If SmartTube changes those lines, this stops the
+# build with a clear error instead of building something half-applied.
+for p in retube/source-patches/*.patch; do
+    [ -e "$p" ] || continue
+    if ! git apply --ignore-whitespace --whitespace=nowarn "$p"; then
+        echo "::error::$p no longer applies to SmartTube's latest code and needs updating"
+        exit 1
+    fi
+    echo "Applied $p"
+done
 
 # App id, plus the search provider that's tied to it (two apps can't share one)
 sed -i "s/applicationId \"org.smarttube.stable\"/applicationId \"$APP_ID\"/" smarttubetv/build.gradle
