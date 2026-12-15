@@ -2,7 +2,6 @@ package com.liskovsoft.smartyoutubetv2.tv.retube;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -30,7 +29,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.SectionHeaderItem;
 /**
  * ReTube navigation on the home screen, picked by the style:
  * <ul>
- *     <li>Modern: a slim icon rail on the left that stays visible while browsing videos.
+ *     <li>Modern: a slim icon-only rail on the left that stays visible while browsing videos.
  *     Pressing Left still opens the full sidebar.</li>
  *     <li>Drift: a pill bar in the top bar. Press Up to reach it, Left/Right to move,
  *     OK to switch section. Pressing Left from the videos still opens the sidebar.</li>
@@ -42,7 +41,8 @@ public final class ReTubeNav {
     public static final int NAV_RAIL = 1;
     public static final int NAV_PILLS = 2;
 
-    private static final int RAIL_WIDTH_DP = 76;
+    private static final int RAIL_WIDTH_DP = 64;
+    private static final int RAIL_ITEM_DP = 44;
 
     private final BrowseFragment mFragment;
     private final ViewGroup mRoot;
@@ -164,36 +164,22 @@ public final class ReTubeNav {
             }
 
             boolean isSelected = i == selected;
-            LinearLayout item = new LinearLayout(mContext);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-            item.setPadding(dp(4), dp(8), dp(4), dp(7));
+            FrameLayout item = new FrameLayout(mContext);
+            item.setContentDescription(header.getName());
 
             if (isSelected) {
                 item.setBackground(rounded(mSelectedBackground, dp(12)));
             }
 
-            int color = isSelected ? mSelectedTextColor : mTextColor;
-
             ImageView icon = new ImageView(mContext);
-            setIcon(icon, header, color);
-            item.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            setIcon(icon, header, isSelected ? mSelectedTextColor : mTextColor);
+            if (!isSelected) {
+                icon.setAlpha(0.7f);
+            }
+            item.addView(icon, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
 
-            TextView label = new TextView(mContext);
-            label.setText(header.getName());
-            label.setTextColor(color);
-            label.setAlpha(isSelected ? 1f : 0.75f);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-            label.setSingleLine(true);
-            label.setEllipsize(TextUtils.TruncateAt.END);
-            label.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = dp(4);
-            item.addView(label, labelParams);
-
-            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(dp(RAIL_WIDTH_DP - 16), ViewGroup.LayoutParams.WRAP_CONTENT);
-            itemParams.bottomMargin = dp(6);
+            LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(dp(RAIL_ITEM_DP), dp(RAIL_ITEM_DP));
+            itemParams.bottomMargin = dp(10);
             mRailItems.addView(item, itemParams);
         }
 
