@@ -11,6 +11,14 @@
     <attr name="cardContentTextColor" format="reference"/>
     <attr name="cardFocusOutline" format="reference"/>
     <attr name="sidebarTextColor" format="reference"/>
+    <!-- Home screen navigation: 0 = SmartTube sidebar only, 1 = icon rail (Modern), 2 = pill bar (Drift) -->
+    <attr name="retubeNav" format="integer"/>
+    <attr name="navTextColor" format="reference"/>
+    <attr name="navSelectedTextColor" format="reference"/>
+    <attr name="navSelectedBackground" format="reference"/>
+    <attr name="navBarBackground" format="reference"/>
+    <attr name="navFocusBackground" format="reference"/>
+    <attr name="navFocusTextColor" format="reference"/>
 
     <color name="retube_accent">#FF0033</color>
 
@@ -109,6 +117,13 @@
         <item name="imageCardViewContentStyle">@style/ReTube.Card.Content</item>
         <item name="imageCardViewInfoAreaStyle">@style/ReTube.Card.InfoArea</item>
         <item name="rowHeaderStyle">@style/ReTube.RowHeader.Modern</item>
+        <item name="retubeNav">1</item>
+        <item name="navTextColor">@color/retube_modern_text</item>
+        <item name="navSelectedBackground">@color/retube_modern_text</item>
+        <item name="navSelectedTextColor">@color/retube_modern_bg</item>
+        <item name="navBarBackground">@color/retube_modern_surface</item>
+        <item name="navFocusBackground">@color/retube_accent</item>
+        <item name="navFocusTextColor">@color/retube_modern_text</item>
     </style>
     <style name="App.Theme.ReTube.Modern.Player" parent="App.Theme.Leanback.Player">
         <item name="playbackProgressPrimaryColor">@color/retube_accent</item>
@@ -146,6 +161,10 @@
         <item name="cardFocusOutline">@drawable/retube_focus_outline_dark</item>
         <item name="sidebarTextColor">@color/retube_modern_light_text</item>
         <item name="rowHeaderStyle">@style/ReTube.RowHeader.Modern.Light</item>
+        <item name="navTextColor">@color/retube_modern_light_text</item>
+        <item name="navSelectedBackground">@color/retube_modern_light_text</item>
+        <item name="navSelectedTextColor">@color/retube_modern_light_bg</item>
+        <item name="navBarBackground">@color/retube_modern_light_surface</item>
     </style>
 
     <!-- ===== Drift, dark ===== -->
@@ -161,6 +180,13 @@
         <item name="cardFocusOutline">@drawable/retube_focus_outline_accent</item>
         <item name="sidebarTextColor">@color/retube_drift_text</item>
         <item name="rowHeaderStyle">@style/ReTube.RowHeader.Drift</item>
+        <item name="retubeNav">2</item>
+        <item name="navTextColor">@color/retube_drift_sub</item>
+        <item name="navSelectedBackground">@color/retube_drift_text</item>
+        <item name="navSelectedTextColor">@color/retube_drift_bg</item>
+        <item name="navBarBackground">@color/retube_drift_side</item>
+        <item name="navFocusBackground">@color/retube_accent</item>
+        <item name="navFocusTextColor">@color/retube_drift_bg</item>
     </style>
     <style name="App.Theme.ReTube.Drift.Player" parent="App.Theme.ReTube.Modern.Player">
         <item name="playbackControlsIconHighlightColor">@color/retube_accent</item>
@@ -190,5 +216,10 @@
         <item name="cardContentTextColor">@color/retube_drift_light_sub</item>
         <item name="sidebarTextColor">@color/retube_drift_light_text</item>
         <item name="rowHeaderStyle">@style/ReTube.RowHeader.Drift.Light</item>
+        <item name="navTextColor">@color/retube_drift_light_sub</item>
+        <item name="navSelectedBackground">@color/retube_drift_light_text</item>
+        <item name="navSelectedTextColor">@color/retube_drift_light_bg</item>
+        <item name="navBarBackground">@color/retube_drift_light_side</item>
+        <item name="navFocusTextColor">@color/retube_drift_light_bg</item>
     </style>
 </resources>

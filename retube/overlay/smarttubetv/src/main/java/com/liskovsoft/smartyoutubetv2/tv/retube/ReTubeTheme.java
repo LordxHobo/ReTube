@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.retube;
 
 import android.content.Context;
+import android.util.TypedValue;
 
 import androidx.core.content.ContextCompat;
 
@@ -24,6 +25,16 @@ public final class ReTubeTheme {
     public static Integer optColor(Context context, int attr) {
         int resId = Helpers.getThemeAttr(context, attr);
         return resId != 0 ? ContextCompat.getColor(context, resId) : null;
+    }
+
+    /** Integer attr from the scheme, or the default if the scheme doesn't set it. */
+    public static int intAttr(Context context, int attr, int defaultValue) {
+        TypedValue value = new TypedValue();
+        if (context.getTheme().resolveAttribute(attr, value, true)
+                && value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
+            return value.data;
+        }
+        return defaultValue;
     }
 
     /** Drawable resource for the attr, or 0 if the scheme doesn't set it. */

@@ -227,3 +227,71 @@ index 686ad7b..7d7b2e6 100644
          }
      }
  
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
+index 648aa8d..1d9e29e 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
+@@ -35,6 +35,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.CrashRestorer;
+ import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+ import com.liskovsoft.smartyoutubetv2.tv.R;
+ import com.liskovsoft.smartyoutubetv2.tv.presenter.IconHeaderItemPresenter;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeNav;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.dialog.ErrorDialogFragment;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.headers.ExtendedHeadersSupportFragment;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.ProgressBarManager;
+@@ -56,6 +57,7 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView
+     private boolean mIsFragmentCreated;
+     private boolean mFocusOnContent;
+     private CrashRestorer mCrashRestorer;
++    private ReTubeNav mReTubeNav;
+ 
+     @Override
+     public void onCreate(Bundle savedInstanceState) {
+@@ -96,6 +98,9 @@ public class BrowseFragment extends BrowseSupportFragment implements BrowseView
+ 
+         mProgressBarManager.setRootView((ViewGroup) root);
+ 
++        // ReTube: icon rail (Modern) or pill bar (Drift), depending on the style
++        mReTubeNav = ReTubeNav.attach(this, (ViewGroup) root, mSectionRowAdapter);
++
+         return root;
+     }
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
+index 3effcb2..a37e7a2 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
+@@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+ import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+ import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+ import com.liskovsoft.smartyoutubetv2.tv.R;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeNav;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.tooltips.TooltipCompatHandler;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.search.LongClickSearchOrbView;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.time.DateTimeView;
+@@ -116,6 +117,13 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
+                 return focusSearch(nextFoundFocusableViewInLayout, direction);
+             }
+         } else {
++            // ReTube: Right from the last top bar button moves into the pill bar (Drift)
++            if (direction == View.FOCUS_RIGHT) {
++                View pill = ReTubeNav.getPillEntry(this, focused);
++                if (pill != null) {
++                    return pill;
++                }
++            }
+             // No focusable view found in layout...propagate to super (should invoke the BrowseFrameLayout.OnFocusSearchListener
+             return super.focusSearch(focused, direction);
+         }
+@@ -123,6 +131,11 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
+ 
+     @Override
+     protected boolean onRequestFocusInDescendants(int direction, Rect previouslyFocusedRect) {
++        // ReTube: the pill bar (Drift) gets focus first
++        View pills = findViewById(R.id.retube_pill_nav);
++        if (pills != null && pills.getVisibility() == View.VISIBLE && pills.requestFocus()) {
++            return true;
++        }
+         // Gives focus to the SearchOrb first....if not...default to normal descendant focus search
+         return getSearchAffordanceView().requestFocus() || super.onRequestFocusInDescendants(direction, previouslyFocusedRect);
+     }
