@@ -57,6 +57,7 @@ public final class ReTubePlayer {
     private static WeakReference<VideoPlayerGlue> sGlue = new WeakReference<>(null);
     private static CharSequence sTitle;
     private static CharSequence sSubtitle;
+    private static CharSequence sMeta;
     private static final Map<View, SeekState> sSeekBars = new WeakHashMap<>();
 
     private ReTubePlayer() {
@@ -505,7 +506,7 @@ public final class ReTubePlayer {
         box.setFocusable(false);
         box.setAlpha(0f);
 
-        TextView title = ReTubeHome.text(context, R.font.retube_saira_semibold, 20, Color.WHITE);
+        TextView title = ReTubeHome.text(context, R.font.retube_saira_semibold, 26, Color.WHITE);
         title.setId(R.id.retube_player_title_text);
         title.setTypeface(ReTubeSidebar.font(context, R.font.retube_saira_semibold, Typeface.BOLD));
         title.setMaxLines(2);
@@ -513,20 +514,20 @@ public final class ReTubePlayer {
         title.setShadowLayer(dp(context, 4), 0, dp(context, 1), 0x80000000);
         box.addView(title);
 
-        TextView meta = ReTubeHome.text(context, R.font.retube_saira_regular, 9, RED);
+        TextView meta = ReTubeHome.text(context, R.font.retube_saira_semibold, 13, RED);
         meta.setId(R.id.retube_player_meta_text);
         meta.setSingleLine(true);
         meta.setEllipsize(TextUtils.TruncateAt.END);
         meta.setShadowLayer(dp(context, 3), 0, dp(context, 1), 0x80000000);
         LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        metaParams.topMargin = dp(context, 2);
+        metaParams.topMargin = dp(context, 3);
         box.addView(meta, metaParams);
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        params.leftMargin = dp(context, 17.5f);
-        params.topMargin = dp(context, 13);
+        params.leftMargin = dp(context, 25);
+        params.topMargin = dp(context, 18);
         params.rightMargin = dp(context, 60);
         // Above the video, below the controls
         int index = root.indexOfChild(root.findViewById(R.id.playback_controls_dock));
@@ -550,7 +551,7 @@ public final class ReTubePlayer {
                 VideoPlayerGlue glue = sGlue.get();
                 if (glue != null && glue.getTitle() != null) {
                     sTitle = glue.getTitle();
-                    sSubtitle = glue.getSubtitle();
+                    sSubtitle = sMeta != null ? sMeta : glue.getSubtitle();
                 }
                 TextView titleView = box.findViewById(R.id.retube_player_title_text);
                 TextView metaView = box.findViewById(R.id.retube_player_meta_text);
@@ -574,14 +575,46 @@ public final class ReTubePlayer {
         });
     }
 
+    /** The red line under the title: channel • views • age only (no likes, subscribers...) */
+    public static void setVideo(Context context, com.liskovsoft.smartyoutubetv2.common.app.models.data.Video video) {
+        if (!isOn(context) || video == null) {
+            return;
+        }
+        CharSequence second = video.getSecondTitleFull();
+        String author = video.getAuthor();
+        StringBuilder meta = new StringBuilder();
+        if (!TextUtils.isEmpty(author)) {
+            meta.append(author);
+        }
+        int added = 0;
+        if (second != null) {
+            String[] parts = second.toString().split("\u2022");
+            for (int i = 0; i < parts.length && added < 2; i++) {
+                String part = parts[i].trim();
+                if (part.isEmpty() || !part.matches(".*\\d.*") || (author != null && part.equals(author))) {
+                    continue; // the channel, or a part without numbers (badges)
+                }
+                if (meta.length() > 0) {
+                    meta.append("  \u2022  ");
+                }
+                meta.append(part);
+                added++;
+            }
+            if (meta.length() == 0) {
+                meta.append(second);
+            }
+        }
+        sMeta = meta.length() > 0 ? meta.toString() : null;
+    }
+
     /** Title and the red channel • views • age line (SmartTube's title and subtitle) */
     public static void bindTitle(View anyView, CharSequence title, CharSequence subtitle) {
         if (anyView == null || !isOn(anyView.getContext())) {
             return;
         }
         sTitle = title;
-        sSubtitle = subtitle;
-        applyTitle(anyView.getRootView(), title, subtitle);
+        sSubtitle = sMeta != null ? sMeta : subtitle;
+        applyTitle(anyView.getRootView(), sTitle, sSubtitle);
     }
 
     private static void applyTitle(View root, CharSequence title, CharSequence subtitle) {

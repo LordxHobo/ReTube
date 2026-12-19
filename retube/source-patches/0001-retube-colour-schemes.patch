@@ -1020,7 +1020,7 @@ index f3c50ed..98c49f5 100644
                  .setOnUnhandledKeyListener(new PlaybackTransportRowView.OnUnhandledKeyListener() {
                  @Override
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
-index c6a1bb6..11d6732 100644
+index c6a1bb6..89d0012 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
 @@ -172,6 +172,9 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
@@ -1043,6 +1043,14 @@ index c6a1bb6..11d6732 100644
          }
      }
  
+@@ -842,6 +846,7 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
+         if (mPlayerGlue != null && video != null) {
+             // Preserve player formatting
+             mPlayerGlue.setTitle(video.getTitleFull() != null ? video.getTitleFull() : "...");
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.setVideo(getContext(), video); // before setSubtitle: the ReTube title reads it
+             mPlayerGlue.setSubtitle(video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
+             mPlayerGlue.setVideo(video);
+         }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 index e6e96f1..e6e9bee 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
