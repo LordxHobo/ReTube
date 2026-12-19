@@ -48,6 +48,9 @@ public final class ReTubeTheme {
         Context context = title.getContext();
 
         if (intAttr(context, R.attr.retubeNav, 0) != 3) {
+            if (ReTubePlayer.isOn(context)) {
+                ReTubePlayer.styleCard(title, selected); // Up next row in the player
+            }
             return;
         }
 
@@ -130,7 +133,7 @@ public final class ReTubeTheme {
 
     /** ReTube style: cards are 284 x 159 px (PSD), whatever SmartTube's card size setting says */
     public static android.util.Pair<Integer, Integer> getCardDimens(Context context) {
-        if (intAttr(context, R.attr.retubeNav, 0) != 3) {
+        if (intAttr(context, R.attr.retubeNav, 0) != 3 && !ReTubePlayer.isOn(context)) {
             return null;
         }
         return new android.util.Pair<>(ReTubeSidebar.dp(context, 142f), ReTubeSidebar.dp(context, 79.5f));

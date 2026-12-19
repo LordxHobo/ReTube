@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ReTube player bar: rgba(40,40,40,0.78), 14 px corners -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#C7282828" />
+    <corners android:radius="7dp" />
+</shape>

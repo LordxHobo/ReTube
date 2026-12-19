@@ -309,5 +309,7 @@
         <item name="cardFocusOutline">@null</item>
         <item name="imageCardViewTitleStyle">@style/ReTube.Style.CardTitle</item>
         <item name="rowHeaderStyle">@style/ReTube.Style.RowHeader</item>
+        <item name="retubePlayer">1</item>
+        <item name="playbackProgressSecondaryColor">@android:color/white</item>
     </style>
 </resources>

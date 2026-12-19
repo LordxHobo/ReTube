@@ -259,7 +259,7 @@ index 8f7ddb0..414ad87 100644
          List<ColorScheme> colorSchemes = mMainUIData.getColorSchemes();
  
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
-index 8ad0b52..661e2ea 100644
+index 8ad0b52..9eca693 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 @@ -100,6 +100,10 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
@@ -306,7 +306,7 @@ index 8ad0b52..661e2ea 100644
 +                R.string.color_scheme_retube_style,
 +                "App.Theme.ReTube.Style.Player",
 +                "App.Theme.ReTube.Style.Browse",
-+                "App.Theme.ReTube.Modern.Preferences",
++                "App.Theme.ReTube.Style.Preferences",
 +                mContext));
      }
  
@@ -778,6 +778,378 @@ index f497bbc..9727585 100644
  
                  mMainPresenter.onVideoItemSelected((Video) item);
  
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/AppDialogFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/AppDialogFragment.java
+index 1b4a6bb..be474ed 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/AppDialogFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/AppDialogFragment.java
+@@ -318,6 +318,9 @@ public class AppDialogFragment extends LeanbackSettingsFragment implements AppDi
+         public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+             View view = super.onCreateView(inflater, container, savedInstanceState);
+ 
++            // ReTube style side panel (SmartTube's transparent mode below still wins)
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeDialogs.style(view);
++
+             if (mIsTransparent && view != null) {
+                 // Enable transparent shadow outline on parent (R.id.settings_preference_fragment_container)
+                 ViewUtil.enableTransparentDialog(getActivity(), getParentFragment().getView());
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/CommentsPreferenceDialogFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/CommentsPreferenceDialogFragment.java
+index b496a2a..33dc6c8 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/CommentsPreferenceDialogFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/CommentsPreferenceDialogFragment.java
+@@ -81,6 +81,9 @@ public class CommentsPreferenceDialogFragment extends LeanbackPreferenceDialogFr
+             titleView.setText(title);
+         }
+ 
++        // ReTube style side panel (SmartTube's transparent mode below still wins)
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeDialogs.style(view);
++
+         if (mCommentsReceiver == null) {
+             return view;
+         }
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/RadioListPreferenceDialogFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/RadioListPreferenceDialogFragment.java
+index b5fdd29..b8fcd4d 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/RadioListPreferenceDialogFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/RadioListPreferenceDialogFragment.java
+@@ -39,6 +39,9 @@ public class RadioListPreferenceDialogFragment extends LeanbackListPreferenceDia
+     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+         View view = super.onCreateView(inflater, container, savedInstanceState);
+ 
++        // ReTube style side panel (SmartTube's transparent mode below still wins)
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeDialogs.style(view);
++
+         if (view != null) {
+             if (mIsTransparent) {
+                 ViewUtil.enableTransparentDialog(getActivity(), view);
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/StringListPreferenceDialogFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/StringListPreferenceDialogFragment.java
+index 835842d..eb43717 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/StringListPreferenceDialogFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/dialogs/other/StringListPreferenceDialogFragment.java
+@@ -37,6 +37,9 @@ public class StringListPreferenceDialogFragment extends LeanbackListPreferenceDi
+     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+         View view = super.onCreateView(inflater, container, savedInstanceState);
+ 
++        // ReTube style side panel (SmartTube's transparent mode below still wins)
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeDialogs.style(view);
++
+         if (mIsTransparent && view != null) {
+             ViewUtil.enableTransparentDialog(getActivity(), view);
+         }
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/misc/SeekBar.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/misc/SeekBar.java
+index e997c84..11f3f1b 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/misc/SeekBar.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/misc/SeekBar.java
+@@ -146,6 +146,15 @@ public final class SeekBar extends View {
+     protected void onDraw(Canvas canvas) {
+         super.onDraw(canvas);
+         final int radius = isFocused() ? mActiveRadius : mBarHeight / 2;
++        if (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isSeekBarStyled(this)) {
++            // ReTube bar: white track, red played part, #FF5858 jump while seeking, triangle head
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.drawSeekTrack(this, canvas, mBackgroundRect, mProgressRect, mSecondProgressRect, radius);
++            for (SeekBarRectangle rectangle : mSeekBarRectangles) {
++                canvas.drawRoundRect(rectangle.rect, radius, radius, rectangle.paint);
++            }
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.drawSeekKnob(this, canvas, mKnobx);
++            return;
++        }
+         canvas.drawRoundRect(mBackgroundRect, radius, radius, mBackgroundPaint);
+         if (mSecondProgressRect.right > mSecondProgressRect.left) {
+             canvas.drawRoundRect(mSecondProgressRect, radius, radius, mSecondProgressPaint);
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/framedrops/PlaybackTransportControlGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/framedrops/PlaybackTransportControlGlue.java
+index 21a7095..287d925 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/framedrops/PlaybackTransportControlGlue.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/framedrops/PlaybackTransportControlGlue.java
+@@ -150,6 +150,8 @@ public class PlaybackTransportControlGlue<T extends PlayerAdapter>
+                         viewHolder.getSubtitle().setText(glue.getSubtitle());
+                         // MOD: add extra title line
+                         viewHolder.getBody().setText(glue.getBody());
++                        // ReTube style: title + red channel line, top-left
++                        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.bindTitle(viewHolder.view, glue.getTitle(), glue.getSubtitle());
+                     }
+                 };
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tooltips/ControlButtonPresenterSelector.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tooltips/ControlButtonPresenterSelector.java
+index 39cf8e7..bf4ebc3 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tooltips/ControlButtonPresenterSelector.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tooltips/ControlButtonPresenterSelector.java
+@@ -131,6 +131,8 @@ public class ControlButtonPresenterSelector extends PresenterSelector {
+                     TooltipCompatHandler.setTooltipText(vh.mFocusableView, action.getLabel1());
+                 }
+             }
++            // ReTube style: the design's buttons, red when focused
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.styleControlButton(vh.mFocusableView, vh.mIcon, action);
+         }
+ 
+         @Override
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/ControlBarPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/ControlBarPresenter.java
+index 6006b93..e094db2 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/ControlBarPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/ControlBarPresenter.java
+@@ -138,7 +138,8 @@ class ControlBarPresenter extends Presenter {
+ 
+             // TODO: modified
+             // Decrease margin between player's buttons
+-            return getChildMarginDefault(context) + getControlIconWidth(context) / 3;
++            return com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.childMarginFromCenter(mControlBar,
++                    getChildMarginDefault(context) + getControlIconWidth(context) / 3);
+         }
+ 
+         void showControls(Presenter presenter) {
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
+index f3c50ed..98c49f5 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
+@@ -219,6 +219,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+             }
+             double ratio = (double) newPos / mTotalTimeInMs;     // Range: [0, 1]
+             mProgressBar.setProgress((int) (ratio * Integer.MAX_VALUE)); // Could safely cast to int
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekMove(mProgressBar, newPos, mTotalTimeInMs);
+             mSeekClient.onSeekPositionChanged(newPos);
+         }
+ 
+@@ -278,6 +279,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+ 
+             double ratio = (double) newPos / mTotalTimeInMs;     // Range: [0, 1]
+             mProgressBar.setProgress((int) (ratio * Integer.MAX_VALUE)); // Could safely cast to int
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekMove(mProgressBar, newPos, mTotalTimeInMs);
+             mSeekClient.onSeekPositionChanged(newPos);
+         }
+ 
+@@ -586,6 +588,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+             }
+             mInSeek = true;
+             mSeekClient.onSeekStarted();
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekStart(mProgressBar, mCurrentTimeInMs, mTotalTimeInMs);
+             mSeekDataProvider = mSeekClient.getPlaybackSeekDataProvider();
+             mPositions = mSeekDataProvider != null ? mSeekDataProvider.getSeekPositions() : null;
+             if (mPositions != null) {
+@@ -611,6 +614,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+             }
+             mInSeek = false;
+             mSeekClient.onSeekFinished(cancelled);
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekEnd(mProgressBar);
+             if (mSeekDataProvider != null) {
+                 mSeekDataProvider.reset();
+             }
+@@ -744,6 +748,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+                 }
+                 mProgressBar.setProgress((int) progressRatio);
+             }
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onPosition(mProgressBar);
+         }
+ 
+         void setBufferedPosition(long progressMs) {
+@@ -782,6 +787,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+         }
+ 
+         void setQualityInfo(String content) {
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onQualityInfo(mProgressBar, content);
+             if (content != null) {
+                 if (mPlayerData.isQualityInfoEnabled()) {
+                     mQualityInfo.setText(content);
+@@ -1038,7 +1044,8 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+     @Override
+     protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
+         View v = LayoutInflater.from(parent.getContext()).inflate(
+-                com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_playback_transport_controls_row, parent, false);
++                com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.transportLayout(parent.getContext(),
++                        com.liskovsoft.smartyoutubetv2.tv.R.layout.lb_playback_transport_controls_row), parent, false);
+         ViewHolder vh = new ViewHolder(v, mDescriptionPresenter);
+         initRow(vh);
+         return vh;
+@@ -1057,6 +1064,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+         vh.mSecondaryControlsVh = (ControlBarPresenter.ViewHolder) mSecondaryControlsPresenter
+                 .onCreateViewHolder(vh.mSecondaryControlsDock);
+         vh.mSecondaryControlsDock.addView(vh.mSecondaryControlsVh.view);
++        if (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(vh.view.getContext())) {
++            // ReTube bar: Play sits in the middle of back 30s / play / forward 30s
++            mPlaybackControlsPresenter.setDefaultFocusToMiddle(true);
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.initRow(vh.view);
++        }
+         ((PlaybackTransportRowView) vh.view.findViewById(R.id.transport_row))
+                 .setOnUnhandledKeyListener(new PlaybackTransportRowView.OnUnhandledKeyListener() {
+                 @Override
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
+index c6a1bb6..11d6732 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/PlaybackFragment.java
+@@ -172,6 +172,9 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
+         // ProgressBar.setRootView already called at this moment.
+         ProgressBarManager.setup(getProgressBarManager(), (ViewGroup) root);
+ 
++        // ReTube style: title top-left, live chat as a side panel
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.attach((ViewGroup) root);
++
+         return root;
+     }
+ 
+@@ -188,7 +191,8 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
+      */
+     private void updatePlayerBackground() {
+         if (isOverlayShown()) {
+-            setBackgroundResource(isSuggestionsShown() ? R.drawable.player_background_suggestions : R.drawable.player_background_controls);
++            setBackgroundResource(com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.background(getContext(), isSuggestionsShown(),
++                    isSuggestionsShown() ? R.drawable.player_background_suggestions : R.drawable.player_background_controls));
+         }
+     }
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
+index e6e96f1..25c4617 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
+@@ -88,6 +88,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+     private final PlayerTweaksData mPlayerTweaksData;
+     private final GeneralData mGeneralData;
+     private int mPreviousAction = KeyEvent.ACTION_UP;
++    // ReTube style: the ⋯ button, and a flag used to read SmartTube's own button list
++    private final Action mReTubeMore;
++    private boolean mReTubeCollecting;
+ 
+     public VideoPlayerGlue(
+             Context context,
+@@ -134,15 +137,28 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+         putAction(new RotateAction(context));
+         putAction(new FlipAction(context));
+         putAction(new SoundOffAction(context));
++
++        // ReTube style. Back/forward 30s are only buttons: SmartTube's remote key handling stays as it is.
++        mRewindAction.removeKeyCode(KeyEvent.KEYCODE_MEDIA_REWIND);
++        mFastForwardAction.removeKeyCode(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
++        mReTubeMore = com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.createMoreAction(context);
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.setGlue(this);
+     }
+ 
+     @Override
+     protected void onCreatePrimaryActions(ArrayObjectAdapter adapter) {
++        if (!mReTubeCollecting && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext())) {
++            // ReTube bar, middle: back 30s, play/pause, forward 30s
++            adapter.add(mRewindAction);
++            super.onCreatePrimaryActions(adapter);
++            adapter.add(mFastForwardAction);
++            return;
++        }
+         // Order matters, super.onCreatePrimaryActions() will create the play / pause action.
+         // Will display as follows:
+         // play/pause, previous, rewind, fast forward, next
+         //   > /||      |<        <<        >>         >|
+-        if (mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
++        if (!mReTubeCollecting && mPlayerTweaksData.isPlayerButtonEnabled(PlayerTweaksData.PLAYER_BUTTON_PLAY_PAUSE)) {
+             super.onCreatePrimaryActions(adapter);
+         }
+ 
+@@ -200,6 +216,17 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+         // Does nothing
+         super.onCreateSecondaryActions(adapter);
+ 
++        if (!mReTubeCollecting && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext())) {
++            // ReTube bar, right: CC, add to playlist, comments/chat, like, dislike, More
++            adapter.add(mActions.get(R.id.lb_control_closed_captioning));
++            adapter.add(mActions.get(R.id.action_playlist_add));
++            adapter.add(mActions.get(R.id.action_chat));
++            adapter.add(mActions.get(R.id.action_thumbs_up));
++            adapter.add(mActions.get(R.id.action_thumbs_down));
++            adapter.add(mReTubeMore);
++            return;
++        }
++
+         // MAX: 7 items. But with custom modification it supports more.
+         // Origin: {@link androidx.leanback.widget.ControlBarPresenter#MAX_CONTROLS}
+         // Custom mod: {@link com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.ControlBarPresenter#MAX_CONTROLS}
+@@ -295,7 +322,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+             return;
+         }
+ 
+-        long newPosition = getCurrentPosition() - TEN_SECONDS;
++        long newPosition = getCurrentPosition() - (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext()) ? com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.SEEK_STEP_MS : TEN_SECONDS);
+         newPosition = (newPosition < 0) ? 0 : newPosition;
+         getPlayerAdapter().seekTo(newPosition);
+     }
+@@ -303,7 +330,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+     /** Skips forward 10 seconds. */
+     public void fastForward() {
+         if (!isSeekBlocked() && getDuration() > -1) {
+-            long newPosition = getCurrentPosition() + TEN_SECONDS;
++            long newPosition = getCurrentPosition() + (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext()) ? com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.SEEK_STEP_MS : TEN_SECONDS);
+             newPosition = Math.min(newPosition, getDuration());
+             getPlayerAdapter().seekTo(newPosition);
+         }
+@@ -361,6 +388,16 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+         if (!handled) {
+             Action action = findAction(keyCode);
+ 
++            if (action == null && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext())) {
++                // ReTube bar: SmartTube's buttons that moved to the pills or More still answer their remote keys
++                for (Action button : getSmartTubeButtons()) {
++                    if (button.respondsToKeyCode(keyCode)) {
++                        onActionClicked(button);
++                        return true;
++                    }
++                }
++            }
++
+             handled = dispatchAction(action);
+         }
+ 
+@@ -390,6 +427,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+ 
+         boolean handled = false;
+ 
++        if (action == mReTubeMore) {
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.showMore(getContext(), this, getReTubeMoreActions());
++            return true;
++        }
++
+         // Primary actions are handled manually.
+         if (action == mRewindAction) {
+             rewind();
+@@ -572,6 +614,48 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+         Log.d(TAG, "On attached to host");
+     }
+ 
++    /** ReTube style: an action by id (the quality and speed pills) */
++    public Action getReTubeAction(int id) {
++        return mActions.get(id);
++    }
++
++    /** The buttons SmartTube would show with the current Settings > Player > buttons, in its order */
++    private java.util.List<Action> getSmartTubeButtons() {
++        java.util.List<Action> result = new java.util.ArrayList<>();
++        mReTubeCollecting = true;
++        try {
++            ArrayObjectAdapter primary = new ArrayObjectAdapter();
++            ArrayObjectAdapter secondary = new ArrayObjectAdapter();
++            onCreatePrimaryActions(primary);
++            onCreateSecondaryActions(secondary);
++            for (ArrayObjectAdapter adapter : new ArrayObjectAdapter[] {primary, secondary}) {
++                for (int i = 0; i < adapter.size(); i++) {
++                    if (adapter.get(i) instanceof Action) {
++                        result.add((Action) adapter.get(i));
++                    }
++                }
++            }
++        } finally {
++            mReTubeCollecting = false;
++        }
++        return result;
++    }
++
++    /** ReTube style ⋯ panel: SmartTube's buttons that aren't on the ReTube bar */
++    public java.util.List<Action> getReTubeMoreActions() {
++        java.util.List<Action> result = new java.util.ArrayList<>();
++        for (Action action : getSmartTubeButtons()) {
++            int id = (int) action.getId();
++            if (id == R.id.lb_control_high_quality || id == R.id.action_video_speed
++                    || id == R.id.lb_control_closed_captioning || id == R.id.action_playlist_add
++                    || id == R.id.action_chat || id == R.id.action_thumbs_up || id == R.id.action_thumbs_down) {
++                continue; // on the bar
++            }
++            result.add(action);
++        }
++        return result;
++    }
++
+     @Override
+     public void onTopEdgeFocused() {
+         mActionListener.onTopEdgeFocused();
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java
 index cc6f2b3..2cf201c 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java

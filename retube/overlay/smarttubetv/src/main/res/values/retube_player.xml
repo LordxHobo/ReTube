@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- 1 = ReTube player (bar, title, side panels from the design) -->
+    <attr name="retubePlayer" format="integer"/>
+
+    <color name="retube_player_panel">#161616</color>
+    <color name="retube_player_panel_focus">#262626</color>
+    <color name="retube_player_seek">#FF5858</color>
+
+    <string name="retube_quality">Quality</string>
+    <string name="retube_more">More</string>
+    <string name="retube_back_30">Back 30 seconds</string>
+    <string name="retube_forward_30">Forward 30 seconds</string>
+
+    <style name="ReTube.Player.Time">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">11dp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="ReTube.Player.Time.Small">
+        <item name="android:textColor">#BBBBBB</item>
+        <item name="android:textSize">8.5dp</item>
+    </style>
+    <style name="ReTube.Player.Pill">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">10dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingStart">5.5dp</item>
+        <item name="android:paddingEnd">5.5dp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+
+    <!-- Side panels (comments, More, quality, speed...) -->
+    <style name="App.Theme.ReTube.Style.Preferences" parent="App.Theme.Leanback.Preferences">
+        <item name="android:colorPrimary" tools:targetApi="21">@color/retube_player_panel</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/retube_style_red</item>
+        <item name="defaultBrandColor">@color/retube_player_panel</item>
+        <item name="retubePlayer">1</item>
+    </style>
+</resources>

@@ -7,4 +7,8 @@
     <item type="id" name="retube_row_title"/>
     <item type="id" name="retube_backdrop"/>
     <item type="id" name="retube_avatar"/>
+    <item type="id" name="retube_player_title"/>
+    <item type="id" name="retube_player_title_text"/>
+    <item type="id" name="retube_player_meta_text"/>
+    <item type="id" name="retube_more_action"/>
 </resources>
