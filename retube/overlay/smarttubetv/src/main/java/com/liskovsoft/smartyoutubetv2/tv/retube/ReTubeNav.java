@@ -374,11 +374,27 @@ public final class ReTubeNav {
 
     /** Left from the videos lands on the current section; Back from the videos does the same */
     private void hookSidebarKeys() {
-        if (!(mRoot instanceof BrowseFrameLayout)) {
+        // Leanback's BrowseFrameLayout sits inside the fragment's root view (it isn't the root itself)
+        View frameView = mRoot instanceof BrowseFrameLayout ? mRoot : mRoot.findViewById(R.id.browse_frame);
+
+        // Safety net: if focus ever lands in SmartTube's own (hidden) sidebar, move it to ours
+        mRoot.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+            if (newFocus != null && isInLeanbackSidebar(newFocus)) {
+                if (mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition()) {
+                    mFragment.startHeadersTransition(false);
+                }
+                View target = getCurrentSideButton();
+                if (target != null) {
+                    target.requestFocus();
+                }
+            }
+        });
+
+        if (!(frameView instanceof BrowseFrameLayout)) {
             return;
         }
 
-        final BrowseFrameLayout frame = (BrowseFrameLayout) mRoot;
+        final BrowseFrameLayout frame = (BrowseFrameLayout) frameView;
         final BrowseFrameLayout.OnFocusSearchListener original = frame.getOnFocusSearchListener();
 
         frame.setOnFocusSearchListener((focused, direction) -> {
@@ -415,6 +431,19 @@ public final class ReTubeNav {
                 return handled;
             }
         });
+    }
+
+    private boolean isInLeanbackSidebar(View view) {
+        HeadersSupportFragment headers = mFragment.getHeadersSupportFragment();
+        View headersView = headers != null ? headers.getView() : null;
+        View parent = view;
+        while (parent != null && headersView != null) {
+            if (parent == headersView) {
+                return true;
+            }
+            parent = parent.getParent() instanceof View ? (View) parent.getParent() : null;
+        }
+        return false;
     }
 
     private boolean isInSidebar(View view) {
