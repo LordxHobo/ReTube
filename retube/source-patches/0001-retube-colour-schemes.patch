@@ -1,24 +1,26 @@
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
-index 8d81a5a..5af4296 100644
+index 8d81a5a..640f202 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
-@@ -730,6 +730,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+@@ -730,6 +730,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
          }
  
          AtomicInteger groupIndex = new AtomicInteger(-1);
 +        // ReTube style: Home also gets your Subscriptions and Playlists rows (under Recommended)
 +        final boolean isReTubeHome = section.getId() == MediaGroup.TYPE_HOME && MainUIData.instance(getContext()).isReTubeStyle();
 +        final java.util.concurrent.atomic.AtomicBoolean reTubeExtrasLoaded = new java.util.concurrent.atomic.AtomicBoolean(false);
++        mReTubeRecommended = null;
  
          Disposable updateAction = groups
                  .subscribe(
-@@ -738,6 +741,14 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+@@ -738,6 +742,15 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
  
                              filterHomeIfNeeded(mediaGroups);
  
 +                            if (isReTubeHome) {
-+                                addReTubeRecommendedRow(section, mediaGroups);
-+                                if (reTubeExtrasLoaded.compareAndSet(false, true)) {
++                                // Rows are added one after the other (Recommended, then Subscriptions,
++                                // then Playlists) so they always come out in that order
++                                if (addReTubeRecommendedRow(section, mediaGroups) && reTubeExtrasLoaded.compareAndSet(false, true)) {
 +                                    loadReTubeHomeRows(section);
 +                                }
 +                                return;
@@ -27,7 +29,7 @@ index 8d81a5a..5af4296 100644
                              for (MediaGroup mediaGroup : mediaGroups) {
                                  if (mediaGroup.isEmpty()) {
                                      Log.e(TAG, "loadRowsHeader: MediaGroup is empty. Group Name: " + mediaGroup.getTitle());
-@@ -750,11 +761,19 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+@@ -750,11 +763,19 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                                      videoGroup.setTitle(getContext().getString(R.string.suggestions));
                                  }
  
@@ -47,43 +49,49 @@ index 8d81a5a..5af4296 100644
                          },
                          error -> {
                              Log.e(TAG, "updateRowsHeader error: %s", error.getMessage());
-@@ -764,6 +783,79 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+@@ -764,6 +785,85 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
          mActions.add(updateAction);
      }
  
-+    /** ReTube style: all of YouTube's Home shelves (except Shorts) in one Recommended row */
-+    private void addReTubeRecommendedRow(BrowseSection section, List<MediaGroup> mediaGroups) {
-+        VideoGroup recommended = null;
-+        MediaGroup continuation = null;
++    private VideoGroup mReTubeRecommended; // ReTube style: Home's Recommended row of the current load
++
++    /**
++     * ReTube style: all of YouTube's Home shelves (except Shorts) in one Recommended row.
++     * Later batches are added to the same row. Returns true when the row was just created.
++     */
++    private boolean addReTubeRecommendedRow(BrowseSection section, List<MediaGroup> mediaGroups) {
++        if (getView() == null) {
++            return false;
++        }
++
++        boolean created = false;
 +
 +        for (MediaGroup mediaGroup : mediaGroups) {
 +            if (mediaGroup == null || mediaGroup.isEmpty() || VideoGroup.from(mediaGroup).isShorts()) {
 +                continue;
 +            }
 +
-+            if (recommended == null) {
-+                recommended = VideoGroup.from(mediaGroup, section, 0);
++            if (mReTubeRecommended == null) {
++                mReTubeRecommended = VideoGroup.from(mediaGroup, section, -1);
++                mReTubeRecommended.setTitle(getContext().getString(R.string.recommended));
++                getView().updateSection(mReTubeRecommended);
++                mBrowseProcessor.process(mReTubeRecommended);
++                created = true;
 +            } else {
-+                VideoGroup.from(recommended, mediaGroup); // appends (duplicates are skipped)
++                // Same id: the rows screen adds these to the existing Recommended row
++                VideoGroup more = VideoGroup.from(mediaGroup, section, -1);
++                more.setId(mReTubeRecommended.getId());
++                more.setTitle(mReTubeRecommended.getTitle());
++                getView().updateSection(more);
++                mBrowseProcessor.process(more);
 +            }
-+
-+            if (continuation == null && mediaGroup.getNextPageKey() != null) {
-+                continuation = mediaGroup;
-+            }
 +        }
 +
-+        if (recommended == null || getView() == null) {
-+            return;
++        if (created) {
++            continueGroupIfNeeded(mReTubeRecommended, false);
 +        }
 +
-+        if (continuation != null && recommended.getNextPageKey() == null) {
-+            VideoGroup.from(recommended, continuation); // keep a shelf that can load more as the row's source
-+        }
-+
-+        recommended.setTitle(getContext().getString(R.string.recommended));
-+        getView().updateSection(recommended);
-+        mBrowseProcessor.process(recommended);
-+        continueGroupIfNeeded(recommended, false);
++        return created;
 +    }
 +
 +    /** ReTube style: Subscriptions (row 2) then Playlists (row 3) on Home, signed in only */
@@ -118,7 +126,7 @@ index 8d81a5a..5af4296 100644
 +            return;
 +        }
 +
-+        VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, position);
++        VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, -1); // appended: they arrive in order
 +        videoGroup.setTitle(getContext().getString(titleRes));
 +        getView().updateSection(videoGroup);
 +        mBrowseProcessor.process(videoGroup);
@@ -420,12 +428,14 @@ index ec6b706..0e2b17a 100644
          updateDimensions(context);
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomVerticalGridPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomVerticalGridPresenter.java
-index fe967c3..68434d6 100644
+index fe967c3..4d2353e 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomVerticalGridPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/CustomVerticalGridPresenter.java
-@@ -33,6 +33,7 @@ public class CustomVerticalGridPresenter extends VerticalGridPresenter {
+@@ -32,7 +32,9 @@ public class CustomVerticalGridPresenter extends VerticalGridPresenter {
+             return new ViewHolder(root.findViewById(mRootResId));
          }
  
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme.styleGridPresenter(this, parent.getContext()); // ReTube: no shadow
          ViewHolder viewHolder = super.createGridViewHolder(parent);
 +        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeTheme.styleGrid(viewHolder.getGridView()); // ReTube style
  

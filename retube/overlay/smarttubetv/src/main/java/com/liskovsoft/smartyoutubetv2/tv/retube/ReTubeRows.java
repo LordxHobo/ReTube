@@ -75,6 +75,7 @@ public final class ReTubeRows {
             // No Leanback zoom: the focused thumbnail grows on its own (see ReTubeTheme.styleCardTitle)
             super(androidx.leanback.widget.FocusHighlight.ZOOM_FACTOR_NONE, false);
             setSelectEffectEnabled(false);
+            setShadowEnabled(false); // no card-shaped shadow behind the focused video
             setHeaderPresenter(new ViewAllHeaderPresenter());
         }
 
@@ -233,8 +234,10 @@ public final class ReTubeRows {
         if (stacked) {
             if (!(image.getBackground() instanceof StackDrawable)) {
                 image.setTag(R.id.retube_current, new Object[]{image.getBackground()});
-                image.setBackground(new StackDrawable(image));
             }
+            StackDrawable stack = new StackDrawable(image);
+            image.setBackground(stack);
+            loadBackTiles(image, stack, video);
             // Front tile: 52% wide, 75% tall, bottom left
             image.post(() -> {
                 if (image.getBackground() instanceof StackDrawable) {
@@ -247,9 +250,77 @@ public final class ReTubeRows {
         }
     }
 
-    /** Draws the two back tiles with the card's own thumbnail, darkened */
+    /** Thumbnails of the 2nd and 3rd videos of each playlist (looked up once) */
+    private static final java.util.Map<String, java.util.List<String>> sPlaylistThumbs = new java.util.HashMap<>();
+    private static final java.util.Set<String> sLoading = new java.util.HashSet<>();
+
+    private static void loadBackTiles(ImageView image, StackDrawable stack, Video playlist) {
+        final String key = playlist.playlistId != null ? playlist.playlistId : playlist.channelId;
+        if (key == null) {
+            return;
+        }
+
+        java.util.List<String> urls = sPlaylistThumbs.get(key);
+        if (urls != null) {
+            stack.setThumbs(urls);
+            return;
+        }
+
+        if (playlist.mediaItem == null || !sLoading.add(key)) {
+            return;
+        }
+
+        try {
+            com.liskovsoft.youtubeapi.service.YouTubeServiceManager.instance().getContentService()
+                    .getGroupObserve(playlist.mediaItem)
+                    .subscribe(group -> {
+                        sLoading.remove(key);
+                        java.util.List<String> found = new java.util.ArrayList<>();
+                        if (group != null && group.getMediaItems() != null) {
+                            for (com.liskovsoft.mediaserviceinterfaces.data.MediaItem item : group.getMediaItems()) {
+                                Video video = Video.from(item);
+                                String url = video.cardImageUrl != null ? video.cardImageUrl : video.bgImageUrl;
+                                if (url != null) {
+                                    found.add(url);
+                                }
+                                if (found.size() == 3) {
+                                    break;
+                                }
+                            }
+                        }
+                        // the playlist's own picture is usually its first video: use the next two behind it
+                        java.util.List<String> back = found.size() > 1 ? found.subList(1, found.size()) : found;
+                        sPlaylistThumbs.put(key, new java.util.ArrayList<>(back));
+                        if (image.getBackground() == stack) {
+                            stack.setThumbs(back);
+                        }
+                    }, error -> sLoading.remove(key));
+        } catch (Exception e) {
+            sLoading.remove(key);
+        }
+    }
+
+    /** Draws the two back tiles: the playlist's 2nd and 3rd videos (or its own picture, darkened) */
     static final class StackDrawable extends Drawable {
         private final ImageView mImage;
+        private final Drawable[] mThumbs = new Drawable[2];
+
+        void setThumbs(java.util.List<String> urls) {
+            for (int i = 0; i < 2 && i < urls.size(); i++) {
+                final int index = i;
+                com.bumptech.glide.Glide.with(mImage.getContext())
+                        .load(urls.get(i))
+                        .into(new com.bumptech.glide.request.target.SimpleTarget<Drawable>(320, 180) {
+                            @Override
+                            public void onResourceReady(@NonNull Drawable resource,
+                                                        @Nullable com.bumptech.glide.request.transition.Transition<? super Drawable> transition) {
+                                mThumbs[index] = resource;
+                                invalidateSelf();
+                                mImage.invalidate();
+                            }
+                        });
+            }
+        }
         private final Paint mBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint mShade = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path mClip = new Path();
@@ -272,18 +343,17 @@ public final class ReTubeRows {
             float radius = ReTubeSidebar.dp(mImage.getContext(), 6f);
             float border = ReTubeSidebar.dp(mImage.getContext(), 1.5f);
 
-            drawTile(canvas, bounds.left + w * 0.479f, bounds.top, tileW, tileH, radius, border, 150);
-            drawTile(canvas, bounds.left + w * 0.239f, bounds.top + h * 0.127f, tileW, tileH, radius, border, 90);
+            drawTile(canvas, mThumbs[1] != null ? mThumbs[1] : mImage.getDrawable(), bounds.left + w * 0.479f, bounds.top, tileW, tileH, radius, border, 110);
+            drawTile(canvas, mThumbs[0] != null ? mThumbs[0] : mImage.getDrawable(), bounds.left + w * 0.239f, bounds.top + h * 0.127f, tileW, tileH, radius, border, 60);
             // Border around the front tile (the ImageView draws the thumbnail itself)
             mTile.set(bounds.left - border, bounds.top + h * 0.253f - border, bounds.left + tileW + border, bounds.bottom + border);
             canvas.drawRoundRect(mTile, radius + border, radius + border, mBorder);
         }
 
-        private void drawTile(Canvas canvas, float left, float top, float w, float h, float radius, float border, int shade) {
+        private void drawTile(Canvas canvas, Drawable thumb, float left, float top, float w, float h, float radius, float border, int shade) {
             mTile.set(left - border, top - border, left + w + border, top + h + border);
             canvas.drawRoundRect(mTile, radius + border, radius + border, mBorder);
 
-            Drawable thumb = mImage.getDrawable();
             mTile.set(left, top, left + w, top + h);
 
             canvas.save();

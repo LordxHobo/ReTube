@@ -109,6 +109,13 @@ public final class ReTubeTheme {
         return Math.max(1, (int) ((available + 22.5f) / (142f + 22.5f)));
     }
 
+    /** ReTube style grids: no card-shaped shadow behind the focused video (call before the grid is set up) */
+    public static void styleGridPresenter(androidx.leanback.widget.VerticalGridPresenter presenter, Context context) {
+        if (intAttr(context, R.attr.retubeNav, 0) == 3) {
+            presenter.setShadowEnabled(false);
+        }
+    }
+
     /** ReTube style grids: PSD spacing (45 px) and cards starting 176 px from the screen edge */
     public static void styleGrid(android.view.View gridView) {
         if (!(gridView instanceof androidx.leanback.widget.VerticalGridView)

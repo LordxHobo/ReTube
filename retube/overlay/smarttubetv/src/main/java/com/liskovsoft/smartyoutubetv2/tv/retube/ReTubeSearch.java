@@ -549,8 +549,14 @@ public final class ReTubeSearch {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(context, PREVIEW_WIDTH_DP), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.END | Gravity.TOP);
         params.rightMargin = dp(context, 25f);
-        params.topMargin = dp(context, 70f);
+        params.topMargin = dp(context, 100f); // under the search bar
         root.addView(preview, params);
+
+        // The filters row replaces SmartTube's search settings button
+        View settings = root.findViewById(R.id.search_settings_orb);
+        if (settings != null) {
+            settings.setVisibility(View.GONE);
+        }
         sPreview = new WeakReference<>(preview);
     }
 
