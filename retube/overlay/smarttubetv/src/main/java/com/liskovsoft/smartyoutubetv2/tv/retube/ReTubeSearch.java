@@ -534,10 +534,12 @@ public final class ReTubeSearch {
         }
 
         // Results take the left part, the preview the right part
+        // (Leanback sizes it to its content, so give it a real width)
         View results = root.findViewById(R.id.lb_results_frame);
-        if (results != null && results.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) results.getLayoutParams();
-            params.rightMargin = dp(context, PREVIEW_WIDTH_DP + 40f);
+        if (results != null && results.getLayoutParams() != null) {
+            android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            ViewGroup.LayoutParams params = results.getLayoutParams();
+            params.width = Math.max(metrics.widthPixels, metrics.heightPixels) - dp(context, PREVIEW_WIDTH_DP + 50f);
             results.setLayoutParams(params);
         }
 

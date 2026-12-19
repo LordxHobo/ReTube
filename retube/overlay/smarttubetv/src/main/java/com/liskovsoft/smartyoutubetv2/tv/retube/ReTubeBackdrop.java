@@ -51,6 +51,9 @@ public final class ReTubeBackdrop {
         mImage.setId(R.id.retube_backdrop);
         mImage.setTag(R.id.retube_backdrop, this);
         mImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // CENTER_CROP scales the picture past the view's edges; without this it shows outside them
+        // wherever the parent doesn't clip (the search screen doesn't)
+        mImage.setCropToPadding(true);
         mImage.setAlpha(0.8f);
         mImage.setFocusable(false);
         // A bit more colour, like the glow in the design (averaging in the blur greys it out)
