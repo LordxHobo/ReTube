@@ -107,9 +107,18 @@ public final class ReTubePlayer {
             pill.setTypeface(semibold);
             pill.setBackground(pillBackground(context));
             final int actionId = pill == quality ? R.id.lb_control_high_quality : R.id.action_video_speed;
+            // Quality: OK opens the quality list, holding OK opens SmartTube's full playback settings.
+            // Speed: SmartTube's speed button (OK and hold OK as in SmartTube).
             pill.setOnClickListener(v -> {
                 VideoPlayerGlue glue = sGlue.get();
-                Action action = glue != null ? glue.getReTubeAction(actionId) : null;
+                if (glue == null) {
+                    return;
+                }
+                if (pill == quality) {
+                    glue.onReTubeQualityClicked();
+                    return;
+                }
+                Action action = glue.getReTubeAction(actionId);
                 if (action != null) {
                     glue.onActionClicked(action);
                 }
@@ -117,7 +126,14 @@ public final class ReTubePlayer {
             pill.setOnLongClickListener(v -> {
                 VideoPlayerGlue glue = sGlue.get();
                 Action action = glue != null ? glue.getReTubeAction(actionId) : null;
-                return action != null && glue.onActionLongClicked(action);
+                if (action == null) {
+                    return false;
+                }
+                if (pill == quality) {
+                    glue.onActionClicked(action);
+                    return true;
+                }
+                return glue.onActionLongClicked(action);
             });
         }
 

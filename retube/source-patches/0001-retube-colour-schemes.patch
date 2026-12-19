@@ -1,3 +1,41 @@
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
+index 80ea47c..2cf2fe7 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
+@@ -41,6 +41,9 @@ public class HQDialogController extends BasePlayerController {
+         if (buttonId == R.id.lb_control_high_quality) {
+             onHighQualityClicked();
+         }
++        if (buttonId == R.id.retube_quality_action) {
++            onReTubeQualityClicked();
++        }
+     }
+ 
+     private void onHighQualityClicked() {
+@@ -63,6 +66,23 @@ public class HQDialogController extends BasePlayerController {
+         mAppDialogPresenter.showDialog(getContext().getString(R.string.playback_settings), this::onDialogHide);
+     }
+ 
++    /** ReTube quality pill: only the video quality list, closes once a quality is picked */
++    private void onReTubeQualityClicked() {
++        if (getPlayer() == null) {
++            return;
++        }
++
++        fitVideoIntoDialog();
++
++        String title = getContext().getString(R.string.title_video_formats);
++        mAppDialogPresenter.appendRadioCategory(title,
++                UiOptionItem.from(getPlayer().getVideoFormats(), option -> {
++                    selectFormatOption(option);
++                    mAppDialogPresenter.closeDialog();
++                }, getContext().getString(R.string.option_disabled)));
++        mAppDialogPresenter.showDialog(title, this::onDialogHide);
++    }
++
+     private void addQualityCategories() {
+         if (getPlayer() == null) {
+             return;
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
 index 8d81a5a..640f202 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
@@ -993,7 +1031,7 @@ index c6a1bb6..11d6732 100644
      }
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
-index e6e96f1..9b88405 100644
+index e6e96f1..e6e9bee 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 @@ -88,6 +88,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
@@ -1111,10 +1149,15 @@ index e6e96f1..9b88405 100644
          // Primary actions are handled manually.
          if (action == mRewindAction) {
              rewind();
-@@ -572,6 +624,48 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -572,6 +624,53 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          Log.d(TAG, "On attached to host");
      }
  
++    /** ReTube quality pill: SmartTube's video quality list on its own */
++    public void onReTubeQualityClicked() {
++        mActionListener.onAction(R.id.retube_quality_action, 0);
++    }
++
 +    /** ReTube style: an action by id (the quality and speed pills) */
 +    public Action getReTubeAction(int id) {
 +        return mActions.get(id);
