@@ -54,12 +54,12 @@ public final class ReTubeTheme {
         title.setTypeface(ReTubeSidebar.font(context,
                 selected ? R.font.retube_saira_extrabold : R.font.retube_saira_semibold,
                 selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f); // 20 px
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f); // a bit larger than the PSD (20 px) for TV distance
 
         android.view.View parent = (android.view.View) title.getParent();
         android.view.View content = parent != null ? parent.findViewById(R.id.content_text) : null;
         if (content instanceof android.widget.TextView) {
-            ((android.widget.TextView) content).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 7.5f); // 15 px
+            ((android.widget.TextView) content).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9.5f); // PSD 15 px, larger for TV distance
             ((android.widget.TextView) content).setTypeface(ReTubeSidebar.font(context,
                     R.font.retube_saira_regular, android.graphics.Typeface.NORMAL));
         }

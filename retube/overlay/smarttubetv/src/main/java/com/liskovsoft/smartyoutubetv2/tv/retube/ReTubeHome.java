@@ -61,6 +61,7 @@ public final class ReTubeHome {
     private static final int MAX_DISMISSED = 300;
 
     private static Video sContinueVideo;
+    private static final java.util.Map<String, String> sUploadDates = new java.util.HashMap<>();
     private static long sLoadedAt;
     private static String sLoadedFor;
     private static Disposable sLoadAction;
@@ -219,22 +220,24 @@ public final class ReTubeHome {
             headingParams.topMargin = dp(64f);
             mContinueBlock.addView(heading, headingParams);
 
+            // Title and channel/views/date stacked, with breathing room between them
+            LinearLayout details = new LinearLayout(context);
+            details.setOrientation(LinearLayout.VERTICAL);
             mVideoTitle = text(context, R.font.retube_saira_semibold, 16f, Color.WHITE);
             mVideoTitle.setMaxLines(2);
             mVideoTitle.setEllipsize(TextUtils.TruncateAt.END);
-            mVideoTitle.setLineSpacing(0, 1.05f);
-            FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(dp(300f), ViewGroup.LayoutParams.WRAP_CONTENT);
-            titleParams.leftMargin = dp(310f);
-            titleParams.topMargin = dp(129f);
-            mContinueBlock.addView(mVideoTitle, titleParams);
-
+            mVideoTitle.setLineSpacing(dp(2f), 1f);
+            details.addView(mVideoTitle, new LinearLayout.LayoutParams(dp(300f), ViewGroup.LayoutParams.WRAP_CONTENT));
             mMeta = text(context, R.font.retube_saira_light, 12f, Color.WHITE);
             mMeta.setSingleLine(true);
             mMeta.setEllipsize(TextUtils.TruncateAt.END);
-            FrameLayout.LayoutParams metaParams = new FrameLayout.LayoutParams(dp(400f), ViewGroup.LayoutParams.WRAP_CONTENT);
-            metaParams.leftMargin = dp(309f);
-            metaParams.topMargin = dp(172f);
-            mContinueBlock.addView(mMeta, metaParams);
+            LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(dp(400f), ViewGroup.LayoutParams.WRAP_CONTENT);
+            metaParams.topMargin = dp(10f);
+            details.addView(mMeta, metaParams);
+            FrameLayout.LayoutParams detailsParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            detailsParams.leftMargin = dp(310f);
+            detailsParams.topMargin = dp(124f);
+            mContinueBlock.addView(details, detailsParams);
 
             mDismiss = text(context, R.font.retube_saira_regular, 9f, 0xFF9A9A9A);
             mDismiss.setText(R.string.retube_dismiss_video);
@@ -424,7 +427,24 @@ public final class ReTubeHome {
 
             mVideoTitle.setText(video.getTitle());
             CharSequence meta = video.getSecondTitle();
-            mMeta.setText(meta != null ? meta : video.getAuthor());
+            final String baseMeta = String.valueOf(meta != null ? meta : video.getAuthor());
+            mMeta.setText(withDate(baseMeta, sUploadDates.get(video.videoId)));
+
+            // History items come without the upload date: fetch it once
+            if (video.videoId != null && !sUploadDates.containsKey(video.videoId)) {
+                final Video forVideo = video;
+                try {
+                    MediaServiceManager.instance().loadMetadata(video, metadata -> {
+                        String date = metadata != null ? metadata.getPublishedDate() : null;
+                        sUploadDates.put(forVideo.videoId, date != null ? date : "");
+                        if (forVideo == mVideo) {
+                            mMeta.setText(withDate(baseMeta, date));
+                        }
+                    });
+                } catch (Exception e) {
+                    // no date then
+                }
+            }
             mDuration.setText(video.badge);
             mDuration.setVisibility(TextUtils.isEmpty(video.badge) ? GONE : VISIBLE);
 
@@ -587,6 +607,14 @@ public final class ReTubeHome {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** "Channel • 1.5M views" + " • 18h ago" (unless the date is already in there) */
+    static String withDate(String meta, String date) {
+        if (TextUtils.isEmpty(date) || (meta != null && meta.contains(date))) {
+            return meta;
+        }
+        return TextUtils.isEmpty(meta) ? date : meta + "  •  " + date;
+    }
 
     static TextView text(Context context, int fontRes, float sizeDp, int color) {
         TextView text = new TextView(context);
