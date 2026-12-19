@@ -37,6 +37,7 @@ public final class ReTubeBackdrop {
 
     private final Context mContext;
     private final ImageView mImage;
+    private View mFade;
     private final Runnable mLoad = this::loadPending;
     private String mPendingUrl;
     private String mShownUrl;
@@ -59,6 +60,7 @@ public final class ReTubeBackdrop {
 
         // Darkens towards the bottom: 15% -> 55% at 130 dp -> solid at 280 dp
         View fade = new View(mContext);
+        mFade = fade;
         fade.setFocusable(false);
         GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{0x000F0F0F, 0x200F0F0F, 0x990F0F0F, 0xFF0F0F0F});
@@ -72,6 +74,32 @@ public final class ReTubeBackdrop {
         // Behind everything (index 0), the sidebar and the videos draw on top
         root.addView(fade, 0, fadeParams);
         root.addView(mImage, 0, imageParams);
+    }
+
+    /** Search screen: the blur sits behind the right half (the preview), fading out to the left */
+    static ReTubeBackdrop attachRight(ViewGroup root) {
+        ReTubeBackdrop backdrop = new ReTubeBackdrop(root);
+        Context context = root.getContext();
+        int left = ReTubeSidebar.dp(context, 470f);
+
+        FrameLayout.LayoutParams imageParams = (FrameLayout.LayoutParams) backdrop.mImage.getLayoutParams();
+        imageParams.leftMargin = left;
+        imageParams.height = ReTubeSidebar.dp(context, 450f);
+        backdrop.mImage.setLayoutParams(imageParams);
+
+        View fade = backdrop.mFade;
+        FrameLayout.LayoutParams fadeParams = (FrameLayout.LayoutParams) fade.getLayoutParams();
+        fadeParams.leftMargin = left;
+        fadeParams.height = imageParams.height;
+        fade.setLayoutParams(fadeParams);
+        // Dark on the left (results), clear on the right, then fading down at the bottom
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF0F0F0F, 0x590F0F0F, 0x330F0F0F}),
+                new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x000F0F0F, 0x000F0F0F, 0xFF0F0F0F})});
+        fade.setBackground(layers);
+
+        sCurrent = new WeakReference<>(backdrop);
+        return backdrop;
     }
 
     static ReTubeBackdrop attach(ViewGroup root) {

@@ -15,4 +15,7 @@
     <string translatable="false" name="retube_add_account">Add account</string>
     <string translatable="false" name="retube_sign_out">Sign out</string>
     <string translatable="false" name="retube_view_channel">View your channel</string>
+    <string translatable="false" name="retube_channels">Channels</string>
+    <string translatable="false" name="retube_videos">Videos</string>
+    <string translatable="false" name="retube_chapters">Chapters</string>
 </resources>

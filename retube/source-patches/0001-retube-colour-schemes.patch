@@ -127,6 +127,47 @@ index 8d81a5a..5af4296 100644
      private void updateVideoGrid(BrowseSection section, Observable<MediaGroup> group, int column) {
          disposeActions();
  
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java
+index 7346123..719920e 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java
+@@ -317,6 +317,36 @@ public class SearchPresenter extends BasePresenter<SearchView> implements VideoG
+         mBrowseProcessor.dispose();
+     }
+ 
++    /** ReTube filters row: one filter at a time. 0 sort, 1 upload date, 2 duration, 3 type, 4 features */
++    public void showReTubeFilter(int filter) {
++        if (getView() == null) {
++            return;
++        }
++
++        AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
++
++        switch (filter) {
++            case 0: appendSortByCategory(settingsPresenter); break;
++            case 1: appendFilterByDateCategory(settingsPresenter); break;
++            case 2: appendFilterByDurationCategory(settingsPresenter); break;
++            case 3: appendFilterByTypeCategory(settingsPresenter); break;
++            default: appendFilterByFeatureCategory(settingsPresenter); break;
++        }
++
++        settingsPresenter.showDialog(getContext().getString(R.string.settings_search));
++    }
++
++    /** ReTube filters row: is this filter set to something other than its default? */
++    public boolean isReTubeFilterActive(int filter) {
++        switch (filter) {
++            case 0: return mSortingOptions != 0;
++            case 1: return mUploadDateOptions != 0;
++            case 2: return mDurationOptions != 0;
++            case 3: return mTypeOptions != 0;
++            default: return mFeatureOptions != 0;
++        }
++    }
++
+     private void showSettingsDialog() {
+         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
+ 
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
 index 8f7ddb0..414ad87 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
@@ -727,6 +768,86 @@ index f497bbc..9727585 100644
  
                  mMainPresenter.onVideoItemSelected((Video) item);
  
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java
+index cc6f2b3..2cf201c 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/SearchTagsFragment.java
+@@ -44,6 +44,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
+     private SearchData mSearchData;
+     private boolean mIsFragmentCreated;
+     private CrashRestorer mCrashRestorer;
++    private com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.Results mReTubeResults; // ReTube style results
+ 
+     @Override
+     public void onCreate(Bundle savedInstanceState) {
+@@ -61,6 +62,7 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
+         mShortsPresenter = new ShortsCardPresenter();
+         mSearchGroupAdapters = new HashMap<>();
+         mSearchData = SearchData.instance(getContext());
++        mReTubeResults = new com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.Results(getContext());
+ 
+         setupEventListeners();
+         setKeyboardAutoShowEnabled(mSearchData.isKeyboardAutoShowEnabled());
+@@ -127,6 +129,10 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
+     public void clearSearch() {
+         mSearchQuery = null;
+ 
++        if (mReTubeResults != null) {
++            mReTubeResults.clear(getResultsAdapter());
++        }
++
+         for (VideoGroupObjectAdapter adapter : mSearchGroupAdapters.values()) {
+             adapter.clear();
+         }
+@@ -229,6 +235,10 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
+                 index = i;
+                 break;
+             }
++            if (row instanceof com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.VideoRow) {
++                index = i; // ReTube style: the first video in the list
++                break;
++            }
+         }
+ 
+         return index;
+@@ -326,6 +336,16 @@ public class SearchTagsFragment extends SearchTagsFragmentBase {
+     }
+ 
+     private void update(VideoGroup group) {
++        // ReTube style: filters, channels strip and a vertical list of videos
++        if (mReTubeResults != null && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.isEnabled(getContext()) && !group.isShorts()) {
++            if (group.getAction() == VideoGroup.ACTION_REPLACE) {
++                clearSearch();
++            }
++            if (mReTubeResults.update(getResultsAdapter(), group)) {
++                return;
++            }
++        }
++
+         int action = group.getAction();
+ 
+         if (action == VideoGroup.ACTION_REPLACE) {
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/vineyard/SearchTagsFragmentBase.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/vineyard/SearchTagsFragmentBase.java
+index d16089f..79cecef 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/vineyard/SearchTagsFragmentBase.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/search/tags/vineyard/SearchTagsFragmentBase.java
+@@ -63,7 +63,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
+         mProgressBarManager = new ProgressBarManager();
+         mResultsPresenter = new CustomListRowPresenter();
+         mResultsPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+-        mResultsAdapter = new ArrayObjectAdapter(mResultsPresenter);
++        mResultsAdapter = com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.createResultsAdapter(getContext(), mResultsPresenter); // ReTube rows too
+         mTagsPresenter = new TagPresenter();
+         mSearchTagsAdapter = new TagAdapter(getContext(), mTagsPresenter, "");
+         setSearchResultProvider(this);
+@@ -75,6 +75,7 @@ public abstract class SearchTagsFragmentBase extends SearchSupportFragment
+         View root = super.onCreateView(inflater, container, savedInstanceState);
+ 
+         mProgressBarManager.setRootView((ViewGroup) root);
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.attach((ViewGroup) root, mResultsAdapter); // ReTube: preview + layout
+ 
+         return root;
+     }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
 index 3effcb2..fa840c0 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java

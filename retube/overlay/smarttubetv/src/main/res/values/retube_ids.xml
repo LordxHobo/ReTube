@@ -6,4 +6,5 @@
     <item type="id" name="retube_view_all"/>
     <item type="id" name="retube_row_title"/>
     <item type="id" name="retube_backdrop"/>
+    <item type="id" name="retube_avatar"/>
 </resources>

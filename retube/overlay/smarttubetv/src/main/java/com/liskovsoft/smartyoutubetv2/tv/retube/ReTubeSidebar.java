@@ -345,7 +345,7 @@ final class ReTubeSidebar {
             mAvatarFrame.setBackground(null);
         }
 
-        mUserName.setTextColor(focused ? RED : WHITE);
+        mUserName.setTextColor(WHITE); // stays readable; the red ring shows the focus
     }
 
     private void styleSearch() {

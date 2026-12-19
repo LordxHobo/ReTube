@@ -87,12 +87,12 @@ final class ReTubeAccountMenu {
         // Panel: 470 px wide at (150, 22), #161616, rounded 22 px
         LinearLayout panel = new LinearLayout(mContext);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(9f), dp(9f), dp(9f), dp(9f));
+        panel.setPadding(dp(11f), dp(11f), dp(11f), dp(11f));
         panel.setBackground(ReTubeHome.rounded(ReTubeSidebar.SIDEBAR_BG, dp(11f)));
         if (android.os.Build.VERSION.SDK_INT >= 21) {
             panel.setElevation(dp(12f));
         }
-        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(235f), ViewGroup.LayoutParams.WRAP_CONTENT);
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(dp(300f), ViewGroup.LayoutParams.WRAP_CONTENT);
         panelParams.leftMargin = dp(75f);
         panelParams.topMargin = dp(11f);
         mOverlay.addView(panel, panelParams);
@@ -101,7 +101,7 @@ final class ReTubeAccountMenu {
 
         if (current != null) {
             // Your account: big avatar, name, "@handle · View your channel"
-            View me = row(current.getAvatarImageUrl(), name(current), handle(current), 36f, 14f, true);
+            View me = row(current.getAvatarImageUrl(), name(current), handle(current), 44f, 17f, true);
             me.setOnClickListener(v -> {
                 close();
                 // Your own uploads ("My videos" section, opened even when it's hidden in the sidebar)
@@ -112,21 +112,21 @@ final class ReTubeAccountMenu {
             panel.addView(divider());
         }
 
-        TextView label = ReTubeHome.text(mContext, R.font.retube_saira_extrabold, 8.5f, Color.WHITE);
+        TextView label = ReTubeHome.text(mContext, R.font.retube_saira_extrabold, 11f, Color.WHITE);
         label.setText(R.string.retube_switch_account);
         label.setAllCaps(true);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        labelParams.setMargins(dp(8f), dp(7f), dp(8f), dp(3f));
+        labelParams.setMargins(dp(9f), dp(8f), dp(9f), dp(4f));
         panel.addView(label, labelParams);
 
         for (final Account account : accounts) {
             boolean isCurrent = account == current;
             View item = row(account.getAvatarImageUrl(), name(account),
-                    isCurrent ? mContext.getString(R.string.retube_signed_in) : account.getEmail(), 22f, 11f, false);
+                    isCurrent ? mContext.getString(R.string.retube_signed_in) : account.getEmail(), 30f, 14f, false);
             if (isCurrent) {
                 ImageView check = new ImageView(mContext);
                 check.setImageResource(R.drawable.retube_ic_check);
-                ((LinearLayout) item).addView(check, new LinearLayout.LayoutParams(dp(13f), dp(13f)));
+                ((LinearLayout) item).addView(check, new LinearLayout.LayoutParams(dp(16f), dp(16f)));
             }
             item.setOnClickListener(v -> {
                 close();
@@ -201,7 +201,7 @@ final class ReTubeAccountMenu {
         LinearLayout row = new LinearLayout(mContext);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8f), dp(6f), dp(8f), dp(6f));
+        row.setPadding(dp(9f), dp(7f), dp(9f), dp(7f));
         row.setFocusable(true);
         row.setFocusableInTouchMode(true);
 
@@ -222,7 +222,7 @@ final class ReTubeAccountMenu {
         titleText.setSingleLine(true);
         titleText.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(titleText);
-        TextView subtitleText = ReTubeHome.text(mContext, R.font.retube_saira_light, 8f, 0xFFAAAAAA);
+        TextView subtitleText = ReTubeHome.text(mContext, R.font.retube_saira_light, 10.5f, 0xFFAAAAAA);
         subtitleText.setSingleLine(true);
         subtitleText.setEllipsize(TextUtils.TruncateAt.END);
         if (isMe) {
@@ -237,7 +237,7 @@ final class ReTubeAccountMenu {
         }
         texts.addView(subtitleText);
         LinearLayout.LayoutParams textsParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        textsParams.setMarginStart(dp(8f));
+        textsParams.setMarginStart(dp(10f));
         row.addView(texts, textsParams);
 
         row.setOnFocusChangeListener((v, hasFocus) -> styleRow(v, titleText, hasFocus, isMe));
@@ -254,7 +254,7 @@ final class ReTubeAccountMenu {
         row.setFocusableInTouchMode(true);
 
         if (isAdd) {
-            TextView plus = ReTubeHome.text(mContext, R.font.retube_saira_light, 13f, 0xFFAAAAAA);
+            TextView plus = ReTubeHome.text(mContext, R.font.retube_saira_light, 16f, 0xFFAAAAAA);
             plus.setText("+");
             plus.setGravity(Gravity.CENTER);
             GradientDrawable dashed = new GradientDrawable();
@@ -262,12 +262,12 @@ final class ReTubeAccountMenu {
             dashed.setColor(Color.TRANSPARENT);
             dashed.setStroke(dp(1f), 0xFF555555, dp(3f), dp(2f));
             plus.setBackground(dashed);
-            LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(20f), dp(20f));
+            LinearLayout.LayoutParams plusParams = new LinearLayout.LayoutParams(dp(26f), dp(26f));
             plusParams.setMarginEnd(dp(8f));
             row.addView(plus, plusParams);
         }
 
-        final TextView label = ReTubeHome.text(mContext, R.font.retube_saira_regular, 10f, 0xFFAAAAAA);
+        final TextView label = ReTubeHome.text(mContext, R.font.retube_saira_regular, 13f, 0xFFAAAAAA);
         label.setText(text);
         row.addView(label);
 
