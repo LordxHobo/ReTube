@@ -50,6 +50,10 @@ import io.reactivex.disposables.Disposable;
 public final class ReTubeHome {
     /** Height of the top block; the first video row starts right under it */
     public static final float HEADER_HEIGHT_DP = 252f;
+    /** Just the search bar (nothing to continue): the rows move up */
+    public static final float HEADER_COLLAPSED_DP = 66f;
+    private static float sHeaderHeightDp = HEADER_HEIGHT_DP;
+    private static Runnable sOnHeightChanged;
     static final float SIDE_DP = 25f;             // 176 px from the screen edge, minus the 126 px sidebar
 
     private static final String PREFS = "retube";
@@ -79,6 +83,16 @@ public final class ReTubeHome {
         }
 
         return new HeaderRow();
+    }
+
+    /** Current height of the top block (rows line up under it) */
+    public static int headerHeightPx(Context context) {
+        return ReTubeSidebar.dp(context, sHeaderHeightDp);
+    }
+
+    /** Called when the top block grows or shrinks, so Home can re-align its rows */
+    public static void setOnHeightChanged(Runnable onHeightChanged) {
+        sOnHeightChanged = onHeightChanged;
     }
 
     static boolean isReTubeStyle(Context context) {
@@ -222,15 +236,15 @@ public final class ReTubeHome {
             metaParams.topMargin = dp(172f);
             mContinueBlock.addView(mMeta, metaParams);
 
-            mDismiss = text(context, R.font.retube_saira_regular, 6f, 0xFF9A9A9A);
+            mDismiss = text(context, R.font.retube_saira_regular, 9f, 0xFF9A9A9A);
             mDismiss.setText(R.string.retube_dismiss_video);
             letterSpacing(mDismiss, 0.06f);
-            mDismiss.setPadding(dp(5f), dp(1f), dp(5f), dp(1f));
+            mDismiss.setPadding(dp(7f), dp(2f), dp(7f), dp(2f));
             mDismiss.setFocusable(true);
             mDismiss.setFocusableInTouchMode(true);
             FrameLayout.LayoutParams dismissParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             dismissParams.leftMargin = dp(310f);
-            dismissParams.topMargin = dp(217f);
+            dismissParams.topMargin = dp(212f);
             mContinueBlock.addView(mDismiss, dismissParams);
 
             // Signed out: "Sign in to ReTube"
@@ -383,6 +397,24 @@ public final class ReTubeHome {
             mSignInBlock.setVisibility(signedOut ? VISIBLE : GONE);
             mContinueBlock.setVisibility(!signedOut && video != null ? VISIBLE : GONE);
 
+            // Nothing to continue: shrink to just the search bar so the rows move up
+            float height = signedOut || video != null ? HEADER_HEIGHT_DP : HEADER_COLLAPSED_DP;
+            ViewGroup.LayoutParams params = getLayoutParams();
+            if (params != null && params.height != dp(height)) {
+                params.height = dp(height);
+                setLayoutParams(params);
+            }
+            if (sHeaderHeightDp != height) {
+                sHeaderHeightDp = height;
+                if (sOnHeightChanged != null) {
+                    post(sOnHeightChanged);
+                }
+            }
+
+            if (video != null) {
+                ReTubeBackdrop.onVideoSelected(mContext, video);
+            }
+
             if (video == null) {
                 if (mThumb.hasFocus() || mDismiss.hasFocus()) {
                     mSearch.requestFocus();
@@ -415,15 +447,12 @@ public final class ReTubeHome {
                 return;
             }
 
+            // Only the latest unfinished video is ever offered: dismissed means nothing until you
+            // start (and don't finish) another one
             addDismissed(mContext, mVideo.videoId);
             sContinueVideo = null;
-            mThumb.requestFocus();
-            load(mContext, true, video -> {
-                show(video, false);
-                if (video != null) {
-                    mDismiss.requestFocus();
-                }
-            });
+            mSearch.requestFocus();
+            show(null, false);
         }
 
         private void styleSearch() {
@@ -506,11 +535,12 @@ public final class ReTubeHome {
                         if (group != null && group.getMediaItems() != null) {
                             for (MediaItem item : group.getMediaItems()) {
                                 Video video = Video.from(item);
-                                if (video.videoId == null || video.isLive || dismissed.contains(video.videoId)) {
+                                if (video.videoId == null || video.isLive) {
                                     continue;
                                 }
                                 if (video.percentWatched > 0 && video.percentWatched < 95) {
-                                    found = video;
+                                    // The latest unfinished one only; if it was dismissed, nothing
+                                    found = dismissed.contains(video.videoId) ? null : video;
                                     break;
                                 }
                             }

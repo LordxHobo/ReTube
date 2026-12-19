@@ -34,7 +34,6 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.tv.R;
-import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
 
 /**
  * ReTube style rows on Home: "RECOMMENDED / SUBSCRIPTIONS / PLAYLISTS" headers with a
@@ -71,8 +70,11 @@ public final class ReTubeRows {
 
     // ---------------------------------------------------------------- rows
 
-    static final class ViewAllRowPresenter extends CustomListRowPresenter {
+    static final class ViewAllRowPresenter extends ListRowPresenter {
         ViewAllRowPresenter() {
+            // No Leanback zoom: the focused thumbnail grows on its own (see ReTubeTheme.styleCardTitle)
+            super(androidx.leanback.widget.FocusHighlight.ZOOM_FACTOR_NONE, false);
+            setSelectEffectEnabled(false);
             setHeaderPresenter(new ViewAllHeaderPresenter());
         }
 
@@ -83,6 +85,11 @@ public final class ReTubeRows {
             final ListRowPresenter.ViewHolder rowHolder = (ListRowPresenter.ViewHolder) holder;
             final HorizontalGridView grid = rowHolder.getGridView();
             final RowHeaderPresenter.ViewHolder header = holder.getHeaderViewHolder();
+
+            // 284 x 159 px cards, 45 px apart (PSD)
+            grid.setHorizontalSpacing(ReTubeSidebar.dp(grid.getContext(), 22.5f));
+            grid.setClipChildren(false);
+            grid.setClipToPadding(false);
 
             if (header != null) {
                 header.view.setTag(R.id.retube_rail, grid);
@@ -116,13 +123,14 @@ public final class ReTubeRows {
             LinearLayout view = new LinearLayout(context);
             view.setOrientation(LinearLayout.HORIZONTAL);
             view.setGravity(Gravity.CENTER_VERTICAL);
-            view.setPadding(ReTubeSidebar.dp(context, ReTubeHome.SIDE_DP), 0, 0, ReTubeSidebar.dp(context, 6f));
+            // Leanback already starts the header where the cards start (browsePaddingStart)
+            view.setPadding(0, 0, 0, ReTubeSidebar.dp(context, 8.5f));
             view.setClipChildren(false);
 
             TextView title = ReTubeHome.text(context, R.font.retube_saira_extrabold, 12.5f, Color.WHITE);
             title.setId(R.id.retube_row_title);
-            title.setAllCaps(true);
             title.setSingleLine(true);
+            title.setAllCaps(true); // after setSingleLine, which would replace the caps
             ReTubeHome.letterSpacing(title, 0.01f);
             view.addView(title);
 
@@ -138,6 +146,7 @@ public final class ReTubeRows {
             LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             pillParams.setMarginStart(ReTubeSidebar.dp(context, 6f));
+            pillParams.topMargin = ReTubeSidebar.dp(context, 1f);
             view.addView(pill, pillParams);
             stylePill(pill, false);
 

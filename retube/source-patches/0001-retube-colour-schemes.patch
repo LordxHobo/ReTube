@@ -400,7 +400,7 @@ index 4de27ee..cc10289 100644
                  (1.0f - mUnselectedAlpha));
      }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
-index 686ad7b..908100b 100644
+index 686ad7b..934174e 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 @@ -24,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -475,6 +475,17 @@ index 686ad7b..908100b 100644
  
          if (context instanceof Activity && ((Activity) context).isDestroyed()) {
              // Glide.with(context): IllegalArgumentException: You cannot start a load for a destroyed activity
+@@ -195,6 +211,10 @@ public class VideoCardPresenter extends LongClickPresenter {
+     }
+     
+     protected Pair<Integer, Integer> getCardDimensPx(Context context) {
++        Pair<Integer, Integer> reTube = ReTubeTheme.getCardDimens(context); // ReTube style: 284 x 159 px
++        if (reTube != null) {
++            return reTube;
++        }
+         return GridFragmentHelper.getCardDimensPx(context, R.dimen.card_width, R.dimen.card_height, MainUIData.instance(context).getVideoGridScale());
+     }
+ 
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
 index 648aa8d..1d9e29e 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
@@ -518,7 +529,7 @@ index f3a0272..b074807 100644
                  checkScrollEnd((Video) item);
              }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
-index ab21c3e..22ad746 100644
+index ab21c3e..f118581 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
 @@ -33,6 +33,9 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
@@ -566,7 +577,7 @@ index ab21c3e..22ad746 100644
          }
  
          if (mVideoGroupAdapters != null) {
-@@ -214,8 +224,17 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+@@ -214,8 +224,21 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
              return;
          }
  
@@ -577,6 +588,10 @@ index ab21c3e..22ad746 100644
 +                mReTubeHeader = header;
 +                setAlignment(mAlignTop);
 +            }
++            if (header != null) {
++                // the top block shrinks when there's nothing to continue: line the rows up again
++                ReTubeHome.setOnHeightChanged(() -> setAlignment(mAlignTop));
++            }
 +        }
 +
          // Correct position depending on the search bar presence
@@ -585,7 +600,7 @@ index ab21c3e..22ad746 100644
              group.setPosition(group.getPosition() + 1);
          }
  
-@@ -250,7 +269,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+@@ -250,7 +273,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
          VideoGroupObjectAdapter existingAdapter = GridFragmentHelper.findRelatedAdapter(mVideoGroupAdapters, group, this::freeze);
  
          if (existingAdapter == null) {
@@ -594,7 +609,7 @@ index ab21c3e..22ad746 100644
              int videoGroupId = group.getId(); // Create unique int from category.
  
              VideoGroupObjectAdapter videoGroupAdapter = new VideoGroupObjectAdapter(group, group.isShorts() ? mShortsPresenter : mCardPresenter);
-@@ -277,6 +296,21 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+@@ -277,6 +300,20 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
          restorePosition();
      }
  
@@ -604,8 +619,7 @@ index ab21c3e..22ad746 100644
 +        mAlignTop = windowAlignOffsetFromTop;
 +
 +        if (mReTubeHeader != null && getVerticalGridView() != null && getContext() != null) {
-+            int keyline = getVerticalGridView().getPaddingTop() + Math.round(android.util.TypedValue.applyDimension(
-+                    android.util.TypedValue.COMPLEX_UNIT_DIP, ReTubeHome.HEADER_HEIGHT_DP, getResources().getDisplayMetrics()));
++            int keyline = getVerticalGridView().getPaddingTop() + ReTubeHome.headerHeightPx(getContext());
 +            super.setAlignment(keyline);
 +            getVerticalGridView().setWindowAlignment(androidx.leanback.widget.VerticalGridView.WINDOW_ALIGN_BOTH_EDGE);
 +        } else {
@@ -616,7 +630,7 @@ index ab21c3e..22ad746 100644
      private void restorePosition() {
          setPosition(mSelectedRowIndex);
  
-@@ -355,6 +389,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+@@ -355,6 +392,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                                     RowPresenter.ViewHolder rowViewHolder, Row row) {
              if (item instanceof Video) {
                  mBackgroundManager.setBackgroundFrom((Video) item);

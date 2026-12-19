@@ -54,5 +54,37 @@ public final class ReTubeTheme {
         title.setTypeface(ReTubeSidebar.font(context,
                 selected ? R.font.retube_saira_extrabold : R.font.retube_saira_semibold,
                 selected ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10f); // 20 px
+
+        android.view.View parent = (android.view.View) title.getParent();
+        android.view.View content = parent != null ? parent.findViewById(R.id.content_text) : null;
+        if (content instanceof android.widget.TextView) {
+            ((android.widget.TextView) content).setTextSize(TypedValue.COMPLEX_UNIT_DIP, 7.5f); // 15 px
+            ((android.widget.TextView) content).setTypeface(ReTubeSidebar.font(context,
+                    R.font.retube_saira_regular, android.graphics.Typeface.NORMAL));
+        }
+
+        // Focused thumbnail grows to 345 x 193 px (x1.215) from its bottom centre
+        android.view.View card = title;
+        while (card != null && !(card instanceof androidx.leanback.widget.ImageCardView)) {
+            card = card.getParent() instanceof android.view.View ? (android.view.View) card.getParent() : null;
+        }
+        if (card != null) {
+            final android.widget.ImageView image = ((androidx.leanback.widget.ImageCardView) card).getMainImageView();
+            if (image != null) {
+                float scale = selected ? 1.215f : 1f;
+                image.setPivotX(image.getWidth() / 2f);
+                image.setPivotY(image.getHeight());
+                image.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
+            }
+        }
+    }
+
+    /** ReTube style: cards are 284 x 159 px (PSD), whatever SmartTube's card size setting says */
+    public static android.util.Pair<Integer, Integer> getCardDimens(Context context) {
+        if (intAttr(context, R.attr.retubeNav, 0) != 3) {
+            return null;
+        }
+        return new android.util.Pair<>(ReTubeSidebar.dp(context, 142f), ReTubeSidebar.dp(context, 79.5f));
     }
 }

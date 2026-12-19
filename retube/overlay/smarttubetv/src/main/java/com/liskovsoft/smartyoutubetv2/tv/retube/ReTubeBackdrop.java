@@ -47,14 +47,14 @@ public final class ReTubeBackdrop {
 
         mImage = new ImageView(mContext);
         mImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        mImage.setAlpha(0.55f);
+        mImage.setAlpha(0.75f);
         mImage.setFocusable(false);
 
         // Darkens towards the bottom: 15% -> 55% at 130 dp -> solid at 280 dp
         View fade = new View(mContext);
         fade.setFocusable(false);
         GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x260F0F0F, 0x8C0F0F0F, 0xFF0F0F0F, 0xFF0F0F0F});
+                new int[]{0x000F0F0F, 0x400F0F0F, 0xB30F0F0F, 0xFF0F0F0F});
         fade.setBackground(gradient);
 
         FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, top);

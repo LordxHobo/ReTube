@@ -5,7 +5,7 @@
     <string translatable="false" name="retube_sign_in">Sign in</string>
     <string translatable="false" name="retube_search_youtube">SEARCH YOUTUBE...</string>
     <string translatable="false" name="retube_continue_watching">Continue watching...</string>
-    <string translatable="false" name="retube_dismiss_video">✕ DISMISS VIDEO</string>
+    <string translatable="false" name="retube_dismiss_video">DISMISS</string>
     <string translatable="false" name="retube_sign_in_heading">Sign in to ReTube</string>
     <string translatable="false" name="retube_sign_in_body">See your subscriptions, playlists and the videos you didn’t finish, right here on Home.</string>
     <string translatable="false" name="retube_sign_in_button">SIGN IN</string>
