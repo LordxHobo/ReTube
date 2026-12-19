@@ -546,10 +546,18 @@ public final class ReTubePlayer {
                 if (Math.abs(box.getAlpha() - alpha) > 0.01f) {
                     box.setAlpha(alpha);
                 }
-                // The title can arrive before this view is on screen
+                // Title straight from the player (also covers the title arriving before this view is on screen)
+                VideoPlayerGlue glue = sGlue.get();
+                if (glue != null && glue.getTitle() != null) {
+                    sTitle = glue.getTitle();
+                    sSubtitle = glue.getSubtitle();
+                }
                 TextView titleView = box.findViewById(R.id.retube_player_title_text);
-                if (titleView != null && sTitle != null
-                        && !TextUtils.equals(titleView.getText().toString(), sTitle.toString())) {
+                TextView metaView = box.findViewById(R.id.retube_player_meta_text);
+                String wantMeta = sSubtitle != null ? sSubtitle.toString() : "";
+                if (titleView != null && metaView != null && sTitle != null
+                        && (!TextUtils.equals(titleView.getText().toString(), sTitle.toString())
+                            || !TextUtils.equals(metaView.getText().toString(), wantMeta))) {
                     applyTitle(box, sTitle, sSubtitle);
                 }
                 // Live chat: the side panel look when it's showing

@@ -932,6 +932,19 @@ index 6006b93..e094db2 100644
          }
  
          void showControls(Presenter presenter) {
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/MaxControlsVideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/MaxControlsVideoPlayerGlue.java
+index 0e6654a..8151a63 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/MaxControlsVideoPlayerGlue.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/MaxControlsVideoPlayerGlue.java
+@@ -57,6 +57,8 @@ public abstract class MaxControlsVideoPlayerGlue<T extends PlayerAdapter>
+                         viewHolder.getSubtitle().setText(glue.getSubtitle());
+                         // MOD: add extra title line
+                         //viewHolder.getBody().setText(glue.getBody());
++                        // ReTube style: title + red channel line, top-left
++                        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.bindTitle(viewHolder.view, glue.getTitle(), glue.getSubtitle());
+                     }
+ 
+                     private void fixOverlappedTitle(ViewHolder viewHolder) {
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
 index f3c50ed..98c49f5 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
