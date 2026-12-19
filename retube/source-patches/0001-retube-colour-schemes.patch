@@ -149,6 +149,66 @@ index 8ad0b52..9450757 100644
          mIsCardMultilineTitleEnabled = Helpers.parseBoolean(split, 4, true);
          mChannelCategorySorting = Helpers.parseInt(split, 5, CHANNEL_SORTING_LAST_VIEWED);
          mPlaylistsStyle = Helpers.parseInt(split, 6, PLAYLISTS_STYLE_GRID);
+diff --git a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java b/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
+index 5bcdd84..c41147a 100644
+--- a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
++++ b/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
+@@ -726,6 +726,7 @@ public class BrowseSupportFragment extends BaseSupportFragment {
+     private int mContainerListMarginStart;
+     private int mContainerListAlignTop;
+     private boolean mMainFragmentScaleEnabled = true;
++    private boolean mHeadersTransitionInstant;
+     OnItemViewSelectedListener mExternalOnItemViewSelectedListener;
+     private OnItemViewClickedListener mOnItemViewClickedListener;
+     private int mSelectedPosition = -1;
+@@ -1028,6 +1029,11 @@ public class BrowseSupportFragment extends BaseSupportFragment {
+      *
+      * @param enable true to enable row scaling
+      */
++    /** ReTube: open and close the sidebar without the slide animation. */
++    public void setHeadersTransitionInstant(boolean instant) {
++        mHeadersTransitionInstant = instant;
++    }
++
+     public void enableMainFragmentScaling(boolean enable) {
+         mMainFragmentScaleEnabled = enable;
+     }
+@@ -1335,6 +1341,10 @@ public class BrowseSupportFragment extends BaseSupportFragment {
+                 mShowingHeaders
+                         ? R.transition.lb_browse_headers_in : R.transition.lb_browse_headers_out);
+ 
++        if (mHeadersTransitionInstant) {
++            makeInstant(mHeadersTransition);
++        }
++
+         TransitionHelper.addTransitionListener(mHeadersTransition, new TransitionListener() {
+             @Override
+             public void onTransitionStart(Object transition) {
+@@ -1371,6 +1381,24 @@ public class BrowseSupportFragment extends BaseSupportFragment {
+         });
+     }
+ 
++    /** ReTube: no duration and no delays, on the set and every transition in it */
++    private static void makeInstant(Object transition) {
++        if (android.os.Build.VERSION.SDK_INT < 19 || !(transition instanceof android.transition.Transition)) {
++            return;
++        }
++
++        android.transition.Transition t = (android.transition.Transition) transition;
++        t.setDuration(0);
++        t.setStartDelay(0);
++
++        if (android.os.Build.VERSION.SDK_INT >= 21 && t instanceof android.transition.TransitionSet) {
++            android.transition.TransitionSet set = (android.transition.TransitionSet) t;
++            for (int i = 0; i < set.getTransitionCount(); i++) {
++                makeInstant(set.getTransitionAt(i));
++            }
++        }
++    }
++
+     void updateTitleViewVisibility() {
+         if (!mShowingHeaders) {
+             boolean showTitleView;
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
 index ec6b706..0e2b17a 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/ChannelCardPresenter.java
@@ -347,7 +407,7 @@ index 648aa8d..1d9e29e 100644
      }
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
-index 3effcb2..a37e7a2 100644
+index 3effcb2..fa840c0 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
 @@ -34,6 +34,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
@@ -384,3 +444,20 @@ index 3effcb2..a37e7a2 100644
          // Gives focus to the SearchOrb first....if not...default to normal descendant focus search
          return getSearchAffordanceView().requestFocus() || super.onRequestFocusInDescendants(direction, previouslyFocusedRect);
      }
+@@ -172,6 +185,8 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
+         if (mIsGlobalClockEnabled) {
+             mGlobalDate.setVisibility(mBrandingVisibility);
+         }
++
++        ReTubeNav.styleTitleView(this); // ReTube style: buttons live in the sidebar, wordmark + clock top right
+     }
+ 
+     private void init() {
+@@ -240,6 +255,7 @@ public class NavigateTitleView extends TitleView implements OnDataChange, Accoun
+         Utils.postDelayed(this::updateAccountIcon, 1_000); // give a time to engine to fetch an updated icon url
+         //updateAccountIcon();
+         updateLanguageIcon();
++        ReTubeNav.styleTitleView(this);
+     }
+ 
+     @Override

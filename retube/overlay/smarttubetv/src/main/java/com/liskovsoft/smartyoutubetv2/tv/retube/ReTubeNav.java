@@ -95,6 +95,9 @@ public final class ReTubeNav {
             return null;
         }
 
+        // The sidebar is always on screen, so opening it shouldn't slide or fade anything
+        fragment.setHeadersTransitionInstant(true);
+
         ReTubeNav nav = new ReTubeNav(fragment, root, sections, style);
         nav.init();
         return nav;
@@ -310,20 +313,34 @@ public final class ReTubeNav {
         boolean showRail = !mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition();
         mRail.setVisibility(showRail ? View.VISIBLE : View.INVISIBLE);
 
-        if (!showRail) {
+        View content = mRoot.findViewById(R.id.scale_frame);
+
+        if (content == null || !(content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
             return;
         }
 
-        View content = mRoot.findViewById(R.id.scale_frame);
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+        int margin = railWidth();
+        boolean changed = false;
 
-        if (content != null && content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-            ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
-            int margin = railWidth();
+        if (showRail && params.getMarginStart() != margin) {
+            params.setMarginStart(margin);
+            changed = true;
+        }
 
-            if (params.getMarginStart() != margin) {
-                params.setMarginStart(margin);
-                content.setLayoutParams(params);
-            }
+        // Leanback measures the videos at full screen width and ignores the margin, so the
+        // right end of every row sat under the screen edge (last card cut off). Give them
+        // exactly the space next to the sidebar instead.
+        View parent = content.getParent() instanceof View ? (View) content.getParent() : null;
+        int width = parent != null ? parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight() - margin : 0;
+
+        if (width > 0 && params.width != width) {
+            params.width = width;
+            changed = true;
+        }
+
+        if (changed) {
+            content.setLayoutParams(params);
         }
     }
 
@@ -521,6 +538,13 @@ public final class ReTubeNav {
 
         if (mHero != null) {
             mHero.onHeadersShown(mFragment.isShowingHeaders());
+        }
+    }
+
+    /** Called by the top bar whenever SmartTube updates it: the ReTube style tidies it up */
+    public static void styleTitleView(View titleView) {
+        if (titleView != null && isReTubeSidebar(titleView.getContext())) {
+            ReTubeSidebar.styleTitleView(titleView);
         }
     }
 

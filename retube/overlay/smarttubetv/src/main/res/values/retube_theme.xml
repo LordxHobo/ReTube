@@ -292,6 +292,7 @@
         <item name="imageCardViewTitleStyle">@style/ReTube.Style.CardTitle</item>
         <item name="rowHeaderStyle">@style/ReTube.Style.RowHeader</item>
         <item name="retubeNav">3</item>
+        <item name="appLogo">@drawable/retube_wordmark</item>
         <item name="navTextColor">@color/retube_style_text</item>
         <item name="navSelectedTextColor">@color/retube_style_red</item>
         <item name="navSelectedBackground">@color/retube_style_red</item>

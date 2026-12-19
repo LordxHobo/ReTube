@@ -43,22 +43,12 @@ public final class ReTubeTheme {
         return Helpers.getThemeAttr(context, attr);
     }
 
-    /**
-     * ReTube style: the focused video's title is bold with a soft white glow
-     * (text-shadow 0 0 10px rgba(255,255,255,0.35) in the design). Other styles: nothing changes.
-     */
+    /** ReTube style: the focused video's title is bold (no glow). Other styles: nothing changes. */
     public static void styleCardTitle(android.widget.TextView title, boolean selected) {
         Context context = title.getContext();
 
         if (intAttr(context, R.attr.retubeNav, 0) != 3) {
             return;
-        }
-
-        if (selected) {
-            float radius = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5, context.getResources().getDisplayMetrics());
-            title.setShadowLayer(radius, 0, 0, 0x59FFFFFF);
-        } else {
-            title.setShadowLayer(0, 0, 0, 0);
         }
 
         title.setTypeface(ReTubeSidebar.font(context,

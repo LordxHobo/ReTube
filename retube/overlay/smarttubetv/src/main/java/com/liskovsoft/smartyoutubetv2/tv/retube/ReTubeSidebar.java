@@ -30,6 +30,7 @@ import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
 import com.bumptech.glide.request.RequestOptions;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelectionPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
@@ -61,7 +62,7 @@ final class ReTubeSidebar {
     static final int MUTED = 0xFF5A5A5A;
 
     private static final String PREFS = "retube";
-    private static final String KEY_SECTIONS_SET_UP = "sidebar_sections_v1";
+    private static final String KEY_SECTIONS_SET_UP = "sidebar_sections_v2_";
 
     /** Sections the ReTube sidebar shows (the others can be switched back on in Settings) */
     private static final int[] KEEP_SECTIONS = {
@@ -91,7 +92,11 @@ final class ReTubeSidebar {
         mFragment = fragment;
         mRoot = root;
         mContext = root.getContext();
-        mAccountListener = account -> root.post(this::updateAccount);
+        mAccountListener = account -> root.post(() -> {
+            // Every account keeps its own sidebar, so set up a newly picked one too
+            setUpSections(mContext, BrowsePresenter.instance(mContext));
+            updateAccount();
+        });
     }
 
     // ---------------------------------------------------------------- setup
@@ -102,9 +107,18 @@ final class ReTubeSidebar {
      * them (Shorts too) back on or off afterwards.
      */
     static void setUpSectionsOnce(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        setUpSections(context, null);
+    }
 
-        if (prefs.getBoolean(KEY_SECTIONS_SET_UP, false)) {
+    /**
+     * SmartTube keeps a sidebar per account, so this runs once for every account
+     * (keyed like SmartTube's own profiles). With a presenter, the screen updates right away.
+     */
+    static void setUpSections(Context context, BrowsePresenter presenter) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String key = KEY_SECTIONS_SET_UP + getProfileName();
+
+        if (prefs.getBoolean(key, false)) {
             return;
         }
 
@@ -114,11 +128,34 @@ final class ReTubeSidebar {
             return;
         }
 
-        for (int sectionId : sidebar.getDefaultSections().values()) {
-            sidebar.enableSection(sectionId, isKept(sectionId));
+        prefs.edit().putBoolean(key, true).apply();
+
+        for (int sectionId : new java.util.ArrayList<>(sidebar.getDefaultSections().values())) {
+            boolean keep = isKept(sectionId);
+
+            if (sidebar.isSectionPinned(sectionId) == keep) {
+                continue;
+            }
+
+            if (presenter != null) {
+                presenter.enableSection(sectionId, keep);
+            } else {
+                sidebar.enableSection(sectionId, keep);
+            }
+        }
+    }
+
+    /** Same name SmartTube gives the account's profile */
+    private static String getProfileName() {
+        Account account = null;
+
+        try {
+            account = MediaServiceManager.instance().getSelectedAccount();
+        } catch (Exception e) {
+            // not ready yet
         }
 
-        prefs.edit().putBoolean(KEY_SECTIONS_SET_UP, true).apply();
+        return account != null && account.getName() != null ? account.getName().replace(" ", "_") : "anonymous";
     }
 
     private static boolean isKept(int sectionId) {
@@ -601,6 +638,86 @@ final class ReTubeSidebar {
         outline.setStroke(dp(context, 1f), RED);
         outline.setCornerRadius(dp(context, 7f));
         return outline;
+    }
+
+    // ---------------------------------------------------------------- top bar
+
+    /**
+     * SmartTube's top bar in the ReTube style: no search / account / language buttons (they're in
+     * the sidebar), your RETUBE wordmark top right (1711, 50 px in the PSD) and the clock under it.
+     */
+    static void styleTitleView(View titleView) {
+        Context context = titleView.getContext();
+
+        hide(titleView.findViewById(R.id.title_orb));
+        hide(titleView.findViewById(R.id.account_orb));
+        hide(titleView.findViewById(R.id.language_orb));
+        hide(titleView.findViewById(R.id.title_text));
+
+        View badge = titleView.findViewById(R.id.title_badge);
+
+        if (badge instanceof ImageView) {
+            ImageView wordmark = (ImageView) badge;
+            int height = dp(context, 12.5f); // 25 px
+            ViewGroup.LayoutParams params = wordmark.getLayoutParams();
+
+            if (params != null && params.height != height) {
+                params.height = height;
+                params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                if (params instanceof ViewGroup.MarginLayoutParams) {
+                    ((ViewGroup.MarginLayoutParams) params).setMarginStart(0);
+                }
+                wordmark.setLayoutParams(params);
+            }
+
+            wordmark.setAdjustViewBounds(true);
+            wordmark.setMaxWidth(dp(context, 200f));
+        }
+
+        // The clock sits next to the logo in SmartTube; put it under the wordmark, right aligned
+        View clock = titleView.findViewById(R.id.global_time);
+        View clockColumn = clock != null && clock.getParent() instanceof View ? (View) clock.getParent() : null;
+        View logoRow = clockColumn != null && clockColumn.getParent() instanceof android.widget.LinearLayout
+                ? (View) clockColumn.getParent() : null;
+
+        if (logoRow != null && logoRow.getTag(R.id.retube_current) == null) {
+            logoRow.setTag(R.id.retube_current, Boolean.TRUE);
+            android.widget.LinearLayout row = (android.widget.LinearLayout) logoRow;
+            row.setOrientation(android.widget.LinearLayout.VERTICAL);
+            row.setGravity(Gravity.END);
+            row.removeView(clockColumn);
+            android.widget.LinearLayout.LayoutParams columnParams = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            columnParams.gravity = Gravity.END;
+            columnParams.topMargin = dp(context, 3f);
+            row.addView(clockColumn, columnParams);
+
+            if (clockColumn instanceof android.widget.LinearLayout) {
+                ((android.widget.LinearLayout) clockColumn).setGravity(Gravity.END);
+            }
+
+            styleClock(clock);
+            styleClock(titleView.findViewById(R.id.global_date));
+        }
+    }
+
+    private static void styleClock(View view) {
+        if (!(view instanceof TextView)) {
+            return;
+        }
+
+        TextView text = (TextView) view;
+        text.setShadowLayer(0, 0, 0, 0);
+        text.setTextColor(0xB3FFFFFF);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9f);
+        text.setIncludeFontPadding(false);
+        text.setTypeface(font(text.getContext(), R.font.retube_saira_semibold, Typeface.BOLD));
+    }
+
+    private static void hide(View view) {
+        if (view != null && view.getVisibility() != View.GONE) {
+            view.setVisibility(View.GONE);
+        }
     }
 
     // ---------------------------------------------------------------- helpers
