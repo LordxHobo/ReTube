@@ -430,9 +430,9 @@ public final class ReTubeHome {
 
             final float percent = Math.max(0, Math.min(100, video.percentWatched));
             mThumb.post(() -> {
-                ViewGroup.LayoutParams params = mProgress.getLayoutParams();
-                params.width = Math.round(mThumb.getWidth() * percent / 100f);
-                mProgress.setLayoutParams(params);
+                ViewGroup.LayoutParams progressParams = mProgress.getLayoutParams();
+                progressParams.width = Math.round(mThumb.getWidth() * percent / 100f);
+                mProgress.setLayoutParams(progressParams);
             });
 
             String url = video.cardImageUrl != null ? video.cardImageUrl : video.bgImageUrl;
