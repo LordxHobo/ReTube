@@ -250,4 +250,61 @@
         <item name="navBarBackground">@color/retube_drift_light_side</item>
         <item name="navFocusTextColor">@color/retube_drift_light_bg</item>
     </style>
+
+    <!-- ===== ReTube (the user's own design, dark only, the default) ===== -->
+    <color name="retube_style_bg">#0F0F0F</color>
+    <color name="retube_style_sidebar">#161616</color>
+    <color name="retube_style_red">#FF0000</color>
+    <color name="retube_style_text">#FFFFFF</color>
+    <color name="retube_style_muted">#5A5A5A</color>
+
+    <style name="ReTube.Style.CardTitleText" parent="ReTube.Card.TitleText">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/retube_style_text</item>
+    </style>
+    <style name="ReTube.Style.CardTitle" parent="ReTube.Card.Title">
+        <item name="android:textAppearance">@style/ReTube.Style.CardTitleText</item>
+    </style>
+    <style name="ReTube.Style.RowHeaderText" parent="TextAppearance.Leanback.Row.Header">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/retube_style_text</item>
+    </style>
+    <style name="ReTube.Style.RowHeader" parent="Widget.Leanback.Row.Header">
+        <item name="android:textAppearance">@style/ReTube.Style.RowHeaderText</item>
+    </style>
+
+    <style name="App.Theme.ReTube.Style.Browse" parent="App.Theme.ReTube.Modern.Browse">
+        <item name="android:windowBackground">@color/retube_style_bg</item>
+        <item name="brandColor">@android:color/transparent</item>
+        <item name="brandAccentColor">@color/retube_style_red</item>
+        <item name="shelfBackground">@color/retube_style_bg</item>
+        <item name="cardDefaultBackground">@color/retube_style_bg</item>
+        <item name="cardSelectedBackground">@color/retube_style_bg</item>
+        <item name="cardDefaultTextColor">@color/retube_style_text</item>
+        <item name="cardSelectedTextColor">@color/retube_style_red</item>
+        <item name="cardContentTextColor">@color/retube_style_text</item>
+        <item name="cardFocusOutline">@null</item>
+        <item name="sidebarTextColor">@color/retube_style_text</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/retube_style_red</item>
+        <item name="imageCardViewTitleStyle">@style/ReTube.Style.CardTitle</item>
+        <item name="rowHeaderStyle">@style/ReTube.Style.RowHeader</item>
+        <item name="retubeNav">3</item>
+        <item name="navTextColor">@color/retube_style_text</item>
+        <item name="navSelectedTextColor">@color/retube_style_red</item>
+        <item name="navSelectedBackground">@color/retube_style_red</item>
+        <item name="navBarBackground">@color/retube_style_sidebar</item>
+        <item name="navFocusBackground">@color/retube_style_red</item>
+        <item name="navFocusTextColor">@color/retube_style_text</item>
+        <item name="browseRowsMarginStart">63dp</item>
+    </style>
+    <style name="App.Theme.ReTube.Style.Player" parent="App.Theme.ReTube.Modern.Player">
+        <item name="playbackProgressPrimaryColor">@color/retube_style_red</item>
+        <item name="cardSelectedTextColor">@color/retube_style_red</item>
+        <item name="cardFocusOutline">@null</item>
+        <item name="imageCardViewTitleStyle">@style/ReTube.Style.CardTitle</item>
+        <item name="rowHeaderStyle">@style/ReTube.Style.RowHeader</item>
+    </style>
 </resources>

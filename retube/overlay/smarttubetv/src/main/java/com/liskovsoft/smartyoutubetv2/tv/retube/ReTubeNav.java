@@ -33,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.SectionHeaderItem;
  * <ul>
  *     <li>Modern: a slim icon-only rail on the left that stays visible while browsing videos.
  *     Pressing Left focuses the rail itself (SmartTube's sidebar, restyled to the same icons).</li>
+ *     <li>ReTube: the sidebar from the PSD (see {@link ReTubeSidebar}), always visible.</li>
  *     <li>Drift: a pill bar in the top bar. Press Up to reach it, Left/Right to move,
  *     OK to switch section. Pressing Left from the videos still opens the sidebar.</li>
  * </ul>
@@ -42,6 +43,7 @@ public final class ReTubeNav {
     public static final int NAV_NONE = 0;
     public static final int NAV_RAIL = 1;
     public static final int NAV_PILLS = 2;
+    public static final int NAV_SIDEBAR = 3;
 
     private static final int RAIL_WIDTH_DP = 64;
     private static final int RAIL_ITEM_DP = 44;
@@ -59,8 +61,10 @@ public final class ReTubeNav {
     private final int mFocusTextColor;
 
     private ReTubeHero mHero;
-    private ScrollView mRail;
+    private ViewGroup mRail;
     private LinearLayout mRailItems;
+    private FrameLayout mSideItems;
+    private ReTubeSidebar mSidebar;
     private PillBar mPills;
     private int mShownPosition = -2;
     private int mShownCount = -1;
@@ -97,7 +101,12 @@ public final class ReTubeNav {
     }
 
     private void init() {
-        if (mStyle == NAV_RAIL) {
+        if (mStyle == NAV_SIDEBAR) {
+            ReTubeSidebar.setUpSectionsOnce(mContext);
+            mSidebar = new ReTubeSidebar(mFragment, mRoot);
+            mSidebar.createChrome();
+            createSideRail();
+        } else if (mStyle == NAV_RAIL) {
             createRail();
         } else if (mStyle == NAV_PILLS) {
             createPills();
@@ -123,6 +132,10 @@ public final class ReTubeNav {
             @Override
             public void onHeadersTransitionStop(boolean withHeaders) {
                 refresh(false);
+
+                if (!withHeaders && mSidebar != null) {
+                    mSidebar.onSidebarClosed();
+                }
             }
         });
 
@@ -140,9 +153,10 @@ public final class ReTubeNav {
     // ---------------------------------------------------------------- rail (Modern)
 
     private void createRail() {
-        mRail = new ScrollView(mContext);
+        ScrollView rail = new ScrollView(mContext);
+        rail.setVerticalScrollBarEnabled(false);
+        mRail = rail;
         mRail.setId(R.id.retube_rail);
-        mRail.setVerticalScrollBarEnabled(false);
         mRail.setFocusable(false);
         mRail.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
 
@@ -191,8 +205,66 @@ public final class ReTubeNav {
         final View selectedItem = selected >= 0 && selected < mRailItems.getChildCount() ? mRailItems.getChildAt(selected) : null;
 
         if (selectedItem != null) {
-            mRail.post(() -> mRail.smoothScrollTo(0, Math.max(0, selectedItem.getTop() - railTop())));
+            final ScrollView rail = (ScrollView) mRail;
+            rail.post(() -> rail.smoothScrollTo(0, Math.max(0, selectedItem.getTop() - railTop())));
         }
+    }
+
+    // ---------------------------------------------------------------- sidebar (ReTube)
+
+    /** The section icons while browsing videos: a picture of SmartTube's sidebar, same spots */
+    private void createSideRail() {
+        mSideItems = new FrameLayout(mContext);
+        mRail = mSideItems;
+        mRail.setId(R.id.retube_rail);
+        mRail.setFocusable(false);
+        mRail.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        // Above the sidebar background, below everything else
+        mRoot.addView(mRail, 1, new FrameLayout.LayoutParams(dpf(ReTubeSidebar.WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT));
+        mRail.setVisibility(View.INVISIBLE);
+    }
+
+    private void rebuildSideRail(int selected) {
+        mSideItems.removeAllViews();
+        int size = dpf(ReTubeSidebar.BUTTON_DP);
+        int left = (dpf(ReTubeSidebar.WIDTH_DP) - size) / 2;
+
+        for (int i = 0; i < mSections.size(); i++) {
+            HeaderItem header = getHeader(i);
+
+            if (header == null) {
+                continue;
+            }
+
+            FrameLayout item = new FrameLayout(mContext);
+            item.setContentDescription(header.getName());
+
+            if (i == selected) {
+                item.setBackground(ReTubeSidebar.outline(mContext));
+            }
+
+            ImageView icon = new ImageView(mContext);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int res = header instanceof SectionHeaderItem && ((SectionHeaderItem) header).getIconUrl() != null
+                    ? 0 : ReTubeSidebar.getIcon(header.getId());
+            if (res != 0) {
+                icon.setImageDrawable(ContextCompat.getDrawable(mContext, res));
+                icon.setColorFilter(ReTubeSidebar.WHITE);
+            } else {
+                setIcon(icon, header, ReTubeSidebar.WHITE);
+            }
+            int iconSize = dpf(ReTubeSidebar.ICON_DP);
+            item.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size);
+            params.leftMargin = left;
+            params.topMargin = ReTubeSidebar.sectionTop(mContext, i, header.getId());
+            mSideItems.addView(item, params);
+        }
+    }
+
+    private int dpf(float value) {
+        return ReTubeSidebar.dp(mContext, value);
     }
 
     /** Where the current section's icon sits, same spot as in SmartTube's sidebar (browseRowsMarginTop) */
@@ -214,9 +286,13 @@ public final class ReTubeNav {
             return;
         }
 
-        int width = dp(RAIL_WIDTH_DP);
+        int width = railWidth();
         setWidth(headersView, width);
         setWidth(headersView.findViewById(R.id.browse_headers), width);
+    }
+
+    private int railWidth() {
+        return mSidebar != null ? dpf(ReTubeSidebar.WIDTH_DP) : dp(RAIL_WIDTH_DP);
     }
 
     private static void setWidth(View view, int width) {
@@ -242,7 +318,7 @@ public final class ReTubeNav {
 
         if (content != null && content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
-            int margin = dp(RAIL_WIDTH_DP);
+            int margin = railWidth();
 
             if (params.getMarginStart() != margin) {
                 params.setMarginStart(margin);
@@ -422,6 +498,9 @@ public final class ReTubeNav {
             if (mRailItems != null) {
                 rebuildRail(selected);
             }
+            if (mSideItems != null) {
+                rebuildSideRail(selected);
+            }
             if (mPills != null) {
                 boolean hadFocus = mPills.hasFocus();
                 rebuildPills(selected);
@@ -436,14 +515,40 @@ public final class ReTubeNav {
             updateRailState();
         }
 
+        if (mSidebar != null) {
+            mSidebar.layoutSections(selected);
+        }
+
         if (mHero != null) {
             mHero.onHeadersShown(mFragment.isShowingHeaders());
+        }
+    }
+
+    /** True when SmartTube's sidebar is restyled to icons (Modern rail or the ReTube sidebar) */
+    public static boolean isIconSidebar(Context context) {
+        int style = ReTubeTheme.intAttr(context, R.attr.retubeNav, NAV_NONE);
+        return style == NAV_RAIL || style == NAV_SIDEBAR;
+    }
+
+    private static boolean isReTubeSidebar(Context context) {
+        return ReTubeTheme.intAttr(context, R.attr.retubeNav, NAV_NONE) == NAV_SIDEBAR;
+    }
+
+    /** Called by IconHeaderItemPresenter when it binds a section (icon-only sidebars) */
+    public static void bindRailHeader(View header, long sectionId, boolean hasRemoteIcon) {
+        if (isReTubeSidebar(header.getContext())) {
+            ReTubeSidebar.bindHeader(header, sectionId, hasRemoteIcon);
         }
     }
 
     /** Called by IconHeaderItemPresenter in the Modern style: the sidebar item is just its icon */
     public static void styleRailHeader(View header) {
         Context context = header.getContext();
+
+        if (isReTubeSidebar(context)) {
+            ReTubeSidebar.styleHeader(header);
+            return;
+        }
         View label = header.findViewById(R.id.header_label);
 
         if (label != null) {
@@ -470,6 +575,11 @@ public final class ReTubeNav {
     /** Modern rail: the focused/selected icon gets the light square, like the rail while browsing */
     public static void onRailHeaderSelectLevel(View header, float level) {
         Context context = header.getContext();
+
+        if (isReTubeSidebar(context)) {
+            ReTubeSidebar.updateHeader(header); // focus and current section decide, not the level
+            return;
+        }
         header.setAlpha(1f);
 
         if (header.getBackground() != null) {

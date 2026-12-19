@@ -2,4 +2,5 @@
 <resources>
     <item type="id" name="retube_pill_nav"/>
     <item type="id" name="retube_rail"/>
+    <item type="id" name="retube_current"/>
 </resources>
