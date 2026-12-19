@@ -10,4 +10,9 @@
     <string translatable="false" name="retube_sign_in_body">See your subscriptions, playlists and the videos you didn’t finish, right here on Home.</string>
     <string translatable="false" name="retube_sign_in_button">SIGN IN</string>
     <string translatable="false" name="retube_view_all">VIEW ALL</string>
+    <string translatable="false" name="retube_switch_account">Switch account</string>
+    <string translatable="false" name="retube_signed_in">Signed in</string>
+    <string translatable="false" name="retube_add_account">Add account</string>
+    <string translatable="false" name="retube_sign_out">Sign out</string>
+    <string translatable="false" name="retube_view_channel">View your channel</string>
 </resources>

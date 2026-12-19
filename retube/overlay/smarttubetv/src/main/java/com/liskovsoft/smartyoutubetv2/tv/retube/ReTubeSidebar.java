@@ -83,6 +83,7 @@ final class ReTubeSidebar {
     private FrameLayout mSearch;
     private ImageView mSearchIcon;
     private String mShownAvatarUrl = "";
+    private ReTubeAccountMenu mAccountMenu;
     private ViewSource mFirstSection;
 
     /** Gives the sidebar's first section button (Down from search) */
@@ -245,7 +246,13 @@ final class ReTubeSidebar {
 
         mAvatarFrame.setOnFocusChangeListener((v, hasFocus) -> styleAvatar());
         mSearch.setOnFocusChangeListener((v, hasFocus) -> styleSearch());
-        mAvatarFrame.setOnClickListener(v -> AccountSelectionPresenter.instance(mContext).show(true));
+        // ReTube's own account menu (design: "Account"), opens straight away
+        mAvatarFrame.setOnClickListener(v -> {
+            if (mAccountMenu == null) {
+                mAccountMenu = new ReTubeAccountMenu(mRoot, mAvatarFrame);
+            }
+            mAccountMenu.show();
+        });
         mSearch.setOnClickListener(v -> SearchPresenter.instance(mContext).startSearch(null));
         mAvatarFrame.setOnKeyListener(this::onAvatarKey);
         mSearch.setOnKeyListener(this::onSearchKey);
