@@ -1,0 +1,318 @@
+package com.liskovsoft.smartyoutubetv2.tv.retube;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.leanback.widget.HeaderItem;
+import androidx.leanback.widget.HorizontalGridView;
+import androidx.leanback.widget.ListRowPresenter;
+import androidx.leanback.widget.Presenter;
+import androidx.leanback.widget.Row;
+import androidx.leanback.widget.RowHeaderPresenter;
+import androidx.leanback.widget.RowPresenter;
+
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter;
+import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.presenter.CustomListRowPresenter;
+
+/**
+ * ReTube style rows on Home: "RECOMMENDED / SUBSCRIPTIONS / PLAYLISTS" headers with a
+ * VIEW ALL pill (Up from a row reaches it, OK opens that section), and stacked playlist cards.
+ */
+public final class ReTubeRows {
+    private ReTubeRows() {
+    }
+
+    /** Header id for a row: the section VIEW ALL opens, or -1 (no pill) */
+    public static long headerIdFor(Context context, VideoGroup group) {
+        if (context == null || group == null || group.getSection() == null
+                || group.getSection().getId() != MediaGroup.TYPE_HOME || !ReTubeHome.isReTubeStyle(context)) {
+            return -1;
+        }
+
+        int type = group.getMediaGroup() != null ? group.getMediaGroup().getType() : -1;
+        String title = group.getTitle();
+
+        if (type == MediaGroup.TYPE_SUBSCRIPTIONS || context.getString(R.string.header_subscriptions).equals(title)) {
+            return MediaGroup.TYPE_SUBSCRIPTIONS;
+        }
+        if (type == MediaGroup.TYPE_USER_PLAYLISTS || context.getString(R.string.header_playlists).equals(title)) {
+            return MediaGroup.TYPE_USER_PLAYLISTS;
+        }
+
+        return -1;
+    }
+
+    /** Rows presenter for the ReTube style (SmartTube's own, plus the header with VIEW ALL) */
+    public static ListRowPresenter createRowPresenter(Context context) {
+        return ReTubeHome.isReTubeStyle(context) ? new ViewAllRowPresenter() : null;
+    }
+
+    // ---------------------------------------------------------------- rows
+
+    static final class ViewAllRowPresenter extends CustomListRowPresenter {
+        ViewAllRowPresenter() {
+            setHeaderPresenter(new ViewAllHeaderPresenter());
+        }
+
+        @Override
+        protected void initializeRowViewHolder(RowPresenter.ViewHolder holder) {
+            super.initializeRowViewHolder(holder);
+
+            final ListRowPresenter.ViewHolder rowHolder = (ListRowPresenter.ViewHolder) holder;
+            final HorizontalGridView grid = rowHolder.getGridView();
+            final RowHeaderPresenter.ViewHolder header = holder.getHeaderViewHolder();
+
+            if (header != null) {
+                header.view.setTag(R.id.retube_rail, grid);
+            }
+
+            // Up from the videos: first the row's VIEW ALL pill, then the row above
+            grid.setOnKeyInterceptListener(event -> {
+                if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_UP || header == null) {
+                    return false;
+                }
+
+                View pill = header.view.findViewById(R.id.retube_view_all);
+
+                if (pill == null || pill.getVisibility() != View.VISIBLE || !grid.hasFocus()) {
+                    return false;
+                }
+
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    pill.setFocusable(true);
+                    pill.requestFocus();
+                }
+                return true;
+            });
+        }
+    }
+
+    static final class ViewAllHeaderPresenter extends RowHeaderPresenter {
+        @Override
+        public Presenter.ViewHolder onCreateViewHolder(ViewGroup parent) {
+            Context context = parent.getContext();
+            LinearLayout view = new LinearLayout(context);
+            view.setOrientation(LinearLayout.HORIZONTAL);
+            view.setGravity(Gravity.CENTER_VERTICAL);
+            view.setPadding(ReTubeSidebar.dp(context, ReTubeHome.SIDE_DP), 0, 0, ReTubeSidebar.dp(context, 6f));
+            view.setClipChildren(false);
+
+            TextView title = ReTubeHome.text(context, R.font.retube_saira_extrabold, 12.5f, Color.WHITE);
+            title.setId(R.id.retube_row_title);
+            title.setAllCaps(true);
+            title.setSingleLine(true);
+            ReTubeHome.letterSpacing(title, 0.01f);
+            view.addView(title);
+
+            final TextView pill = ReTubeHome.text(context, R.font.retube_saira_extrabold, 6f, Color.WHITE);
+            pill.setId(R.id.retube_view_all);
+            pill.setText(R.string.retube_view_all);
+            pill.setGravity(Gravity.CENTER);
+            ReTubeHome.letterSpacing(pill, 0.08f);
+            int padding = ReTubeSidebar.dp(context, 5f);
+            pill.setPadding(padding, ReTubeSidebar.dp(context, 1f), padding, ReTubeSidebar.dp(context, 1f));
+            pill.setFocusable(false);
+            pill.setFocusableInTouchMode(false);
+            LinearLayout.LayoutParams pillParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pillParams.setMarginStart(ReTubeSidebar.dp(context, 6f));
+            view.addView(pill, pillParams);
+            stylePill(pill, false);
+
+            pill.setOnFocusChangeListener((v, hasFocus) -> {
+                stylePill(pill, hasFocus);
+                if (!hasFocus) {
+                    pill.setFocusable(false); // only reachable with Up from its row
+                }
+            });
+            pill.setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                        Object grid = view.getTag(R.id.retube_rail);
+                        if (grid instanceof View) {
+                            ((View) grid).requestFocus();
+                        }
+                    }
+                    return true;
+                }
+                return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+            });
+            pill.setOnClickListener(v -> {
+                Object section = pill.getTag();
+                if (section instanceof Long && (Long) section >= 0) {
+                    BrowsePresenter.instance(context).selectSection((int) (long) (Long) section);
+                }
+            });
+
+            return new RowHeaderPresenter.ViewHolder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(Presenter.ViewHolder viewHolder, Object item) {
+            HeaderItem headerItem = item instanceof Row ? ((Row) item).getHeaderItem() : null;
+            TextView title = viewHolder.view.findViewById(R.id.retube_row_title);
+            TextView pill = viewHolder.view.findViewById(R.id.retube_view_all);
+
+            title.setText(headerItem != null ? headerItem.getName() : null);
+            long section = headerItem != null ? headerItem.getId() : -1;
+            pill.setTag(section);
+            pill.setVisibility(section >= 0 ? View.VISIBLE : View.GONE);
+            viewHolder.view.setVisibility(headerItem != null ? View.VISIBLE : View.GONE);
+        }
+
+        @Override
+        public void onUnbindViewHolder(Presenter.ViewHolder viewHolder) {
+            TextView title = viewHolder.view.findViewById(R.id.retube_row_title);
+            if (title != null) {
+                title.setText(null);
+            }
+        }
+
+        @Override
+        protected void onSelectLevelChanged(RowHeaderPresenter.ViewHolder holder) {
+            holder.view.setAlpha(1f); // headers stay white
+        }
+    }
+
+    static void stylePill(TextView pill, boolean focused) {
+        Context context = pill.getContext();
+        GradientDrawable background = ReTubeHome.ring(ReTubeSidebar.dp(context, 1f), ReTubeSidebar.RED, ReTubeSidebar.dp(context, 5f));
+        if (focused) {
+            background.setColor(ReTubeSidebar.RED);
+        }
+        pill.setBackground(background);
+    }
+
+    // ---------------------------------------------------------------- stacked playlist cards
+
+    /**
+     * ReTube style: playlists look like a small stack of thumbnails (PSD: three 148 x 118 px
+     * tiles in a 284 x 158 px card, fanned up and to the right). Other cards stay as they are.
+     */
+    public static void bindCard(ImageView image, Video video) {
+        if (image == null) {
+            return;
+        }
+
+        boolean stacked = video != null && video.videoId == null && (video.hasPlaylist() || video.isPlaylistAsChannel())
+                && ReTubeHome.isReTubeStyle(image.getContext());
+
+        Object original = image.getTag(R.id.retube_current);
+
+        if (stacked) {
+            if (!(image.getBackground() instanceof StackDrawable)) {
+                image.setTag(R.id.retube_current, new Object[]{image.getBackground()});
+                image.setBackground(new StackDrawable(image));
+            }
+            // Front tile: 52% wide, 75% tall, bottom left
+            image.post(() -> {
+                if (image.getBackground() instanceof StackDrawable) {
+                    image.setPadding(0, Math.round(image.getHeight() * 0.253f), Math.round(image.getWidth() * 0.479f), 0);
+                }
+            });
+        } else if (image.getBackground() instanceof StackDrawable) {
+            image.setBackground(original instanceof Object[] ? (Drawable) ((Object[]) original)[0] : null);
+            image.setPadding(0, 0, 0, 0);
+        }
+    }
+
+    /** Draws the two back tiles with the card's own thumbnail, darkened */
+    static final class StackDrawable extends Drawable {
+        private final ImageView mImage;
+        private final Paint mBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint mShade = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path mClip = new Path();
+        private final RectF mTile = new RectF();
+        private final Rect mSaved = new Rect();
+
+        StackDrawable(ImageView image) {
+            mImage = image;
+            mBorder.setColor(0xFF0F0F0F);
+            mShade.setColor(Color.BLACK);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            float w = bounds.width();
+            float h = bounds.height();
+            float tileW = w * 0.521f;
+            float tileH = h * 0.747f;
+            float radius = ReTubeSidebar.dp(mImage.getContext(), 6f);
+            float border = ReTubeSidebar.dp(mImage.getContext(), 1.5f);
+
+            drawTile(canvas, bounds.left + w * 0.479f, bounds.top, tileW, tileH, radius, border, 150);
+            drawTile(canvas, bounds.left + w * 0.239f, bounds.top + h * 0.127f, tileW, tileH, radius, border, 90);
+            // Border around the front tile (the ImageView draws the thumbnail itself)
+            mTile.set(bounds.left - border, bounds.top + h * 0.253f - border, bounds.left + tileW + border, bounds.bottom + border);
+            canvas.drawRoundRect(mTile, radius + border, radius + border, mBorder);
+        }
+
+        private void drawTile(Canvas canvas, float left, float top, float w, float h, float radius, float border, int shade) {
+            mTile.set(left - border, top - border, left + w + border, top + h + border);
+            canvas.drawRoundRect(mTile, radius + border, radius + border, mBorder);
+
+            Drawable thumb = mImage.getDrawable();
+            mTile.set(left, top, left + w, top + h);
+
+            canvas.save();
+            mClip.reset();
+            mClip.addRoundRect(mTile, radius, radius, Path.Direction.CW);
+            canvas.clipPath(mClip);
+
+            if (thumb != null && thumb.getIntrinsicWidth() > 0 && thumb.getIntrinsicHeight() > 0) {
+                // centre-crop the thumbnail into the tile
+                float scale = Math.max(w / thumb.getIntrinsicWidth(), h / thumb.getIntrinsicHeight());
+                int dw = Math.round(thumb.getIntrinsicWidth() * scale);
+                int dh = Math.round(thumb.getIntrinsicHeight() * scale);
+                int dl = Math.round(left + (w - dw) / 2f);
+                int dt = Math.round(top + (h - dh) / 2f);
+                mSaved.set(thumb.getBounds());
+                thumb.setBounds(dl, dt, dl + dw, dt + dh);
+                thumb.draw(canvas);
+                thumb.setBounds(mSaved);
+            } else {
+                canvas.drawColor(0xFF2A2A2A);
+            }
+
+            mShade.setAlpha(shade);
+            canvas.drawRect(mTile, mShade);
+            canvas.restore();
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+}

@@ -118,6 +118,7 @@ public final class ReTubeNav {
             mSidebar.createChrome();
             createSideRail();
             mSidebar.setFirstSection(() -> getSideButton(0));
+            ReTubeBackdrop.attach(mRoot);
             hookSidebarKeys();
         } else if (mStyle == NAV_RAIL) {
             createRail();

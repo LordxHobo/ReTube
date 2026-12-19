@@ -1,3 +1,82 @@
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
+index 8d81a5a..2214465 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
+@@ -730,6 +730,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+         }
+ 
+         AtomicInteger groupIndex = new AtomicInteger(-1);
++        // ReTube style: Home also gets your Subscriptions and Playlists rows (under Recommended)
++        final boolean isReTubeHome = section.getId() == MediaGroup.TYPE_HOME && MainUIData.instance(getContext()).isReTubeStyle();
++        final java.util.concurrent.atomic.AtomicBoolean reTubeExtrasLoaded = new java.util.concurrent.atomic.AtomicBoolean(false);
+ 
+         Disposable updateAction = groups
+                 .subscribe(
+@@ -750,11 +753,19 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+                                     videoGroup.setTitle(getContext().getString(R.string.suggestions));
+                                 }
+ 
++                                if (isReTubeHome && groupIndex.get() == 0) {
++                                    videoGroup.setTitle(getContext().getString(R.string.recommended));
++                                }
++
+                                 getView().updateSection(videoGroup);
+                                 mBrowseProcessor.process(videoGroup);
+ 
+                                 continueGroupIfNeeded(videoGroup, false);
+                             }
++
++                            if (isReTubeHome && reTubeExtrasLoaded.compareAndSet(false, true)) {
++                                loadReTubeHomeRows(section);
++                            }
+                         },
+                         error -> {
+                             Log.e(TAG, "updateRowsHeader error: %s", error.getMessage());
+@@ -764,6 +775,44 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+         mActions.add(updateAction);
+     }
+ 
++    /** ReTube style: Subscriptions (row 2) then Playlists (row 3) on Home, signed in only */
++    private void loadReTubeHomeRows(BrowseSection section) {
++        if (MediaServiceManager.instance().getSelectedAccount() == null) {
++            return;
++        }
++
++        Disposable subscriptions = getContentService().getSubscriptionsObserve()
++                .subscribe(
++                        group -> {
++                            addReTubeHomeRow(section, group, 1, R.string.header_subscriptions);
++                            loadReTubePlaylistsRow(section);
++                        },
++                        error -> {
++                            Log.e(TAG, "ReTube subscriptions row: %s", error.getMessage());
++                            loadReTubePlaylistsRow(section);
++                        });
++        mActions.add(subscriptions);
++    }
++
++    private void loadReTubePlaylistsRow(BrowseSection section) {
++        Disposable playlists = getContentService().getPlaylistsObserve()
++                .subscribe(
++                        group -> addReTubeHomeRow(section, group, 2, R.string.header_playlists),
++                        error -> Log.e(TAG, "ReTube playlists row: %s", error.getMessage()));
++        mActions.add(playlists);
++    }
++
++    private void addReTubeHomeRow(BrowseSection section, MediaGroup mediaGroup, int position, int titleRes) {
++        if (getView() == null || mediaGroup == null || mediaGroup.isEmpty()) {
++            return;
++        }
++
++        VideoGroup videoGroup = VideoGroup.from(mediaGroup, section, position);
++        videoGroup.setTitle(getContext().getString(titleRes));
++        getView().updateSection(videoGroup);
++        mBrowseProcessor.process(videoGroup);
++    }
++
+     private void updateVideoGrid(BrowseSection section, Observable<MediaGroup> group, int column) {
+         disposeActions();
+ 
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
 index 8f7ddb0..414ad87 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
@@ -81,7 +160,7 @@ index 8f7ddb0..414ad87 100644
          List<ColorScheme> colorSchemes = mMainUIData.getColorSchemes();
  
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
-index 8ad0b52..9450757 100644
+index 8ad0b52..661e2ea 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 @@ -100,6 +100,10 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
@@ -149,6 +228,18 @@ index 8ad0b52..9450757 100644
          mIsCardMultilineTitleEnabled = Helpers.parseBoolean(split, 4, true);
          mChannelCategorySorting = Helpers.parseInt(split, 5, CHANNEL_SORTING_LAST_VIEWED);
          mPlaylistsStyle = Helpers.parseInt(split, 6, PLAYLISTS_STYLE_GRID);
+@@ -502,6 +544,11 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener
+                 mIsUnlocalizedTitlesEnabled, mUiTweaks));
+     }
+ 
++    /** ReTube: the user's own style (Home gets the ReTube layout) */
++    public boolean isReTubeStyle() {
++        return mColorSchemeIndex == COLOR_SCHEME_RETUBE_STYLE;
++    }
++
+     public static class ColorScheme {
+         public final int nameResId;
+         public final int playerThemeResId;
 diff --git a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java b/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
 index 5bcdd84..c41147a 100644
 --- a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
@@ -309,7 +400,7 @@ index 4de27ee..cc10289 100644
                  (1.0f - mUnselectedAlpha));
      }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
-index 686ad7b..a0cabff 100644
+index 686ad7b..908100b 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/VideoCardPresenter.java
 @@ -24,6 +24,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -376,6 +467,14 @@ index 686ad7b..a0cabff 100644
          }
      }
  
+@@ -144,6 +159,7 @@ public class VideoCardPresenter extends LongClickPresenter {
+         }
+ 
+         cardView.setMainImageDimensions(mWidth, mHeight);
++        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeRows.bindCard(cardView.getMainImageView(), video); // ReTube: stacked playlists
+ 
+         if (context instanceof Activity && ((Activity) context).isDestroyed()) {
+             // Glide.with(context): IllegalArgumentException: You cannot start a load for a destroyed activity
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
 index 648aa8d..1d9e29e 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
@@ -405,6 +504,137 @@ index 648aa8d..1d9e29e 100644
 +
          return root;
      }
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultiVideoGridFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultiVideoGridFragment.java
+index f3a0272..b074807 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultiVideoGridFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultiVideoGridFragment.java
+@@ -449,6 +449,7 @@ public class MultiVideoGridFragment extends MultiGridFragment implements VideoSe
+                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
+             if (item instanceof Video) {
+                 mBackgroundManager.setBackgroundFrom((Video) item);
++                com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeBackdrop.onVideoSelected(getContext(), (Video) item);
+ 
+                 checkScrollEnd((Video) item);
+             }
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
+index ab21c3e..22ad746 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/MultipleRowsFragment.java
+@@ -33,6 +33,9 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.browse.interfaces.VideoSection;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.common.LeanbackActivity;
+ import com.liskovsoft.smartyoutubetv2.tv.ui.common.UriBackgroundManager;
+ import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeBackdrop;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeHome;
++import com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeRows;
+ 
+ import java.lang.ref.WeakReference;
+ import java.util.ArrayList;
+@@ -52,6 +55,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+     private ShortsCardPresenter mShortsPresenter;
+     private int mSelectedRowIndex = -1;
+     private ChannelHeaderCallback mChannelHeaderCallback;
++    private ReTubeHome.HeaderRow mReTubeHeader; // ReTube style: search + Continue watching on top of Home
++    private int mAlignTop = Integer.MIN_VALUE;
+ 
+     @Override
+     public void onCreate(@Nullable Bundle savedInstanceState) {
+@@ -90,12 +95,14 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+         }
+ 
+         if (mRowsAdapter == null) {
+-            mRowPresenter = new CustomListRowPresenter();
++            ListRowPresenter reTubeRows = ReTubeRows.createRowPresenter(getContext()); // ReTube style: headers with VIEW ALL
++            mRowPresenter = reTubeRows != null ? reTubeRows : new CustomListRowPresenter();
+             mRowPresenter.enableChildRoundedCorners(getMainUIData().isUiTweakEnabled(MainUIData.UI_TWEAK_ROUNDED_CORNERS));
+ 
+             ClassPresenterSelector presenterSelector = new ClassPresenterSelector();
+             presenterSelector.addClassPresenter(ListRow.class, mRowPresenter);
+             presenterSelector.addClassPresenter(ChannelHeaderCallback.class, new ChannelHeaderPresenter());
++            presenterSelector.addClassPresenter(ReTubeHome.HeaderRow.class, new ReTubeHome.HeaderPresenter());
+ 
+             mRowsAdapter = new ArrayObjectAdapter(presenterSelector);
+             setAdapter(mRowsAdapter);
+@@ -116,6 +123,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+             if (mChannelHeaderCallback != null) {
+                 mRowsAdapter.add(mChannelHeaderCallback);
+             }
++            if (mReTubeHeader != null) {
++                mRowsAdapter.add(mReTubeHeader);
++            }
+         }
+ 
+         if (mVideoGroupAdapters != null) {
+@@ -214,8 +224,17 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+             return;
+         }
+ 
++        // ReTube style: Home gets its header row (search + Continue watching) when it's (re)loaded
++        if (group.getAction() == VideoGroup.ACTION_REPLACE && group.getPosition() == -1) {
++            ReTubeHome.HeaderRow header = ReTubeHome.headerFor(getContext(), group);
++            if ((header == null) != (mReTubeHeader == null)) {
++                mReTubeHeader = header;
++                setAlignment(mAlignTop);
++            }
++        }
++
+         // Correct position depending on the search bar presence
+-        if (group.getPosition() != -1 && mChannelHeaderCallback != null) {
++        if (group.getPosition() != -1 && (mChannelHeaderCallback != null || mReTubeHeader != null)) {
+             group.setPosition(group.getPosition() + 1);
+         }
+ 
+@@ -250,7 +269,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+         VideoGroupObjectAdapter existingAdapter = GridFragmentHelper.findRelatedAdapter(mVideoGroupAdapters, group, this::freeze);
+ 
+         if (existingAdapter == null) {
+-            HeaderItem rowHeader = new HeaderItem(group.getTitle());
++            HeaderItem rowHeader = new HeaderItem(ReTubeRows.headerIdFor(getContext(), group), group.getTitle()); // id: section for VIEW ALL
+             int videoGroupId = group.getId(); // Create unique int from category.
+ 
+             VideoGroupObjectAdapter videoGroupAdapter = new VideoGroupObjectAdapter(group, group.isShorts() ? mShortsPresenter : mCardPresenter);
+@@ -277,6 +296,21 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+         restorePosition();
+     }
+ 
++    /** ReTube style Home: rows stay put under the header until you move further down */
++    @Override
++    public void setAlignment(int windowAlignOffsetFromTop) {
++        mAlignTop = windowAlignOffsetFromTop;
++
++        if (mReTubeHeader != null && getVerticalGridView() != null && getContext() != null) {
++            int keyline = getVerticalGridView().getPaddingTop() + Math.round(android.util.TypedValue.applyDimension(
++                    android.util.TypedValue.COMPLEX_UNIT_DIP, ReTubeHome.HEADER_HEIGHT_DP, getResources().getDisplayMetrics()));
++            super.setAlignment(keyline);
++            getVerticalGridView().setWindowAlignment(androidx.leanback.widget.VerticalGridView.WINDOW_ALIGN_BOTH_EDGE);
++        } else {
++            super.setAlignment(windowAlignOffsetFromTop);
++        }
++    }
++
+     private void restorePosition() {
+         setPosition(mSelectedRowIndex);
+ 
+@@ -355,6 +389,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
+                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
+             if (item instanceof Video) {
+                 mBackgroundManager.setBackgroundFrom((Video) item);
++                ReTubeBackdrop.onVideoSelected(getContext(), (Video) item);
+ 
+                 mMainPresenter.onVideoItemSelected((Video) item);
+ 
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/VideoGridFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/VideoGridFragment.java
+index f497bbc..9727585 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/VideoGridFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/video/VideoGridFragment.java
+@@ -280,6 +280,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
+                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
+             if (item instanceof Video) {
+                 mBackgroundManager.setBackgroundFrom((Video) item);
++                com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeBackdrop.onVideoSelected(getContext(), (Video) item);
+ 
+                 mMainPresenter.onVideoItemSelected((Video) item);
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/widgets/browse/NavigateTitleView.java
 index 3effcb2..fa840c0 100644

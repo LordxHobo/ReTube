@@ -3,4 +3,6 @@
     <item type="id" name="retube_pill_nav"/>
     <item type="id" name="retube_rail"/>
     <item type="id" name="retube_current"/>
+    <item type="id" name="retube_view_all"/>
+    <item type="id" name="retube_row_title"/>
 </resources>
