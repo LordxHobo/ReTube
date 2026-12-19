@@ -19,6 +19,7 @@ import androidx.core.content.res.ResourcesCompat;
 import androidx.leanback.app.BrowseSupportFragment;
 import androidx.leanback.app.HeadersSupportFragment;
 import androidx.leanback.widget.ArrayObjectAdapter;
+import androidx.leanback.widget.BrowseFrameLayout;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ObjectAdapter;
 import androidx.leanback.widget.PageRow;
@@ -98,6 +99,13 @@ public final class ReTubeNav {
         // The sidebar is always on screen, so opening it shouldn't slide or fade anything
         fragment.setHeadersTransitionInstant(true);
 
+        if (style == NAV_SIDEBAR) {
+            // The ReTube sidebar is its own set of buttons: SmartTube's sidebar stays closed, so the
+            // videos never shift or dim when you move between them and the sidebar
+            fragment.setHeadersState(BrowseSupportFragment.HEADERS_HIDDEN);
+            fragment.setHeadersTransitionOnBackEnabled(false);
+        }
+
         ReTubeNav nav = new ReTubeNav(fragment, root, sections, style);
         nav.init();
         return nav;
@@ -109,6 +117,8 @@ public final class ReTubeNav {
             mSidebar = new ReTubeSidebar(mFragment, mRoot);
             mSidebar.createChrome();
             createSideRail();
+            mSidebar.setFirstSection(() -> getSideButton(0));
+            hookSidebarKeys();
         } else if (mStyle == NAV_RAIL) {
             createRail();
         } else if (mStyle == NAV_PILLS) {
@@ -127,6 +137,19 @@ public final class ReTubeNav {
         mFragment.setBrowseTransitionListener(new BrowseSupportFragment.BrowseTransitionListener() {
             @Override
             public void onHeadersTransitionStart(boolean withHeaders) {
+                if (withHeaders && mSidebar != null) {
+                    // ReTube sidebar: SmartTube's own sidebar should never open; go to our buttons instead
+                    mRoot.post(() -> {
+                        if (mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition()) {
+                            mFragment.startHeadersTransition(false);
+                        }
+                        View target = getCurrentSideButton();
+                        if (target != null) {
+                            target.requestFocus();
+                        }
+                    });
+                    return;
+                }
                 if (withHeaders && mRail != null) {
                     mRail.setVisibility(View.INVISIBLE);
                 }
@@ -135,10 +158,6 @@ public final class ReTubeNav {
             @Override
             public void onHeadersTransitionStop(boolean withHeaders) {
                 refresh(false);
-
-                if (!withHeaders && mSidebar != null) {
-                    mSidebar.onSidebarClosed();
-                }
             }
         });
 
@@ -215,19 +234,28 @@ public final class ReTubeNav {
 
     // ---------------------------------------------------------------- sidebar (ReTube)
 
-    /** The section icons while browsing videos: a picture of SmartTube's sidebar, same spots */
+    /**
+     * The section buttons: focusable, at the PSD positions. Moving up/down only moves the focus,
+     * OK opens the section (long press: SmartTube's section menu), Right goes back to the videos.
+     */
     private void createSideRail() {
         mSideItems = new FrameLayout(mContext);
         mRail = mSideItems;
         mRail.setId(R.id.retube_rail);
         mRail.setFocusable(false);
-        mRail.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        mRail.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         // Above the sidebar background, below everything else
         mRoot.addView(mRail, 1, new FrameLayout.LayoutParams(dpf(ReTubeSidebar.WIDTH_DP), ViewGroup.LayoutParams.MATCH_PARENT));
-        mRail.setVisibility(View.INVISIBLE);
     }
 
     private void rebuildSideRail(int selected) {
+        int focusedIndex = -1;
+        for (int i = 0; i < mSideItems.getChildCount(); i++) {
+            if (mSideItems.getChildAt(i).hasFocus()) {
+                focusedIndex = i;
+            }
+        }
+
         mSideItems.removeAllViews();
         int size = dpf(ReTubeSidebar.BUTTON_DP);
         int left = (dpf(ReTubeSidebar.WIDTH_DP) - size) / 2;
@@ -239,31 +267,165 @@ public final class ReTubeNav {
                 continue;
             }
 
-            FrameLayout item = new FrameLayout(mContext);
+            final int position = i;
+            final long sectionId = header.getId();
+            final FrameLayout item = new FrameLayout(mContext);
             item.setContentDescription(header.getName());
-
-            if (i == selected) {
-                item.setBackground(ReTubeSidebar.outline(mContext));
-            }
+            item.setFocusable(true);
+            item.setFocusableInTouchMode(true);
+            item.setTag(position);
 
             ImageView icon = new ImageView(mContext);
+            icon.setId(R.id.header_icon);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int res = header instanceof SectionHeaderItem && ((SectionHeaderItem) header).getIconUrl() != null
-                    ? 0 : ReTubeSidebar.getIcon(header.getId());
+            boolean remoteIcon = header instanceof SectionHeaderItem && ((SectionHeaderItem) header).getIconUrl() != null;
+            int res = remoteIcon ? 0 : ReTubeSidebar.getIcon(sectionId);
             if (res != 0) {
                 icon.setImageDrawable(ContextCompat.getDrawable(mContext, res));
-                icon.setColorFilter(ReTubeSidebar.WHITE);
             } else {
                 setIcon(icon, header, ReTubeSidebar.WHITE);
             }
+            icon.setTag(R.id.retube_rail, remoteIcon); // don't tint channel avatars
             int iconSize = dpf(ReTubeSidebar.ICON_DP);
             item.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
 
+            item.setOnFocusChangeListener((v, hasFocus) -> ReTubeSidebar.updateHeader(v));
+            item.setOnClickListener(v -> mFragment.selectSection(position, true));
+            item.setOnLongClickListener(v -> {
+                com.liskovsoft.smartyoutubetv2.common.app.presenters.BrowsePresenter.instance(mContext)
+                        .onSectionLongPressed((int) sectionId);
+                return true;
+            });
+            item.setOnKeyListener(this::onSideButtonKey);
+
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(size, size);
             params.leftMargin = left;
-            params.topMargin = ReTubeSidebar.sectionTop(mContext, i, header.getId());
+            params.topMargin = ReTubeSidebar.sectionTop(mContext, i, sectionId);
             mSideItems.addView(item, params);
         }
+
+        styleSideRail(selected);
+
+        if (focusedIndex >= 0) {
+            View target = getSideButton(Math.min(focusedIndex, mSideItems.getChildCount() - 1));
+            if (target != null) {
+                target.requestFocus();
+            }
+        }
+    }
+
+    /** Red outline on the current section (focus colours are handled by each button) */
+    private void styleSideRail(int selected) {
+        for (int i = 0; i < mSideItems.getChildCount(); i++) {
+            View item = mSideItems.getChildAt(i);
+            boolean current = Integer.valueOf(selected).equals(item.getTag());
+            item.setTag(R.id.retube_current, current);
+            ReTubeSidebar.updateHeader(item);
+        }
+    }
+
+    private View getSideButton(int index) {
+        return mSideItems != null && index >= 0 && index < mSideItems.getChildCount() ? mSideItems.getChildAt(index) : null;
+    }
+
+    private View getCurrentSideButton() {
+        View current = null;
+        for (int i = 0; i < mSideItems.getChildCount(); i++) {
+            View item = mSideItems.getChildAt(i);
+            if (Boolean.TRUE.equals(item.getTag(R.id.retube_current))) {
+                current = item;
+            }
+        }
+        return current != null ? current : getSideButton(0);
+    }
+
+    private boolean onSideButtonKey(View v, int keyCode, android.view.KeyEvent event) {
+        boolean down = event.getAction() == android.view.KeyEvent.ACTION_DOWN;
+        int index = mSideItems.indexOfChild(v);
+
+        switch (keyCode) {
+            case android.view.KeyEvent.KEYCODE_DPAD_UP:
+                if (down) {
+                    View target = index > 0 ? getSideButton(index - 1) : mSidebar.getSearchButton();
+                    if (target != null) {
+                        target.requestFocus();
+                    }
+                }
+                return true;
+            case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                if (down) {
+                    View target = getSideButton(index + 1);
+                    if (target != null) {
+                        target.requestFocus();
+                    }
+                }
+                return true;
+            case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (down) {
+                    mSidebar.focusContent();
+                }
+                return true;
+            case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
+                return true;
+        }
+
+        return false;
+    }
+
+    /** Left from the videos lands on the current section; Back from the videos does the same */
+    private void hookSidebarKeys() {
+        if (!(mRoot instanceof BrowseFrameLayout)) {
+            return;
+        }
+
+        final BrowseFrameLayout frame = (BrowseFrameLayout) mRoot;
+        final BrowseFrameLayout.OnFocusSearchListener original = frame.getOnFocusSearchListener();
+
+        frame.setOnFocusSearchListener((focused, direction) -> {
+            if (direction == View.FOCUS_LEFT && focused != null && !isInSidebar(focused)) {
+                View target = getCurrentSideButton();
+                if (target != null) {
+                    return target;
+                }
+            }
+            return original != null ? original.onFocusSearch(focused, direction) : null;
+        });
+
+        frame.setOnDispatchKeyListener(new View.OnKeyListener() {
+            private boolean mBackHandled;
+
+            @Override
+            public boolean onKey(View v, int keyCode, android.view.KeyEvent event) {
+                if (keyCode != android.view.KeyEvent.KEYCODE_BACK) {
+                    return false;
+                }
+
+                if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    View focused = mRoot.findFocus();
+                    mBackHandled = focused != null && !isInSidebar(focused);
+                    if (mBackHandled) {
+                        View target = getCurrentSideButton();
+                        mBackHandled = target != null && target.requestFocus();
+                    }
+                    return mBackHandled;
+                }
+
+                boolean handled = mBackHandled;
+                mBackHandled = false;
+                return handled;
+            }
+        });
+    }
+
+    private boolean isInSidebar(View view) {
+        View parent = view;
+        while (parent != null) {
+            if (parent == mSideItems || (mSidebar != null && mSidebar.isChrome(parent))) {
+                return true;
+            }
+            parent = parent.getParent() instanceof View ? (View) parent.getParent() : null;
+        }
+        return false;
     }
 
     private int dpf(float value) {
@@ -310,7 +472,7 @@ public final class ReTubeNav {
 
     /** Videos start right of the rail while the full sidebar is closed */
     private void updateRailState() {
-        boolean showRail = !mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition();
+        boolean showRail = mSidebar != null || (!mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition());
         mRail.setVisibility(showRail ? View.VISIBLE : View.INVISIBLE);
 
         View content = mRoot.findViewById(R.id.scale_frame);
@@ -516,7 +678,11 @@ public final class ReTubeNav {
                 rebuildRail(selected);
             }
             if (mSideItems != null) {
-                rebuildSideRail(selected);
+                if (force || count != mSideItems.getChildCount()) {
+                    rebuildSideRail(selected);
+                } else {
+                    styleSideRail(selected);
+                }
             }
             if (mPills != null) {
                 boolean hadFocus = mPills.hasFocus();
@@ -533,7 +699,7 @@ public final class ReTubeNav {
         }
 
         if (mSidebar != null) {
-            mSidebar.layoutSections(selected);
+            mSidebar.hideLeanbackSidebar();
         }
 
         if (mHero != null) {

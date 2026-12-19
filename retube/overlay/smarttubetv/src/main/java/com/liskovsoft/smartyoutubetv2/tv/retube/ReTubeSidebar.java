@@ -20,8 +20,6 @@ import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.view.ViewCompat;
 import androidx.leanback.app.HeadersSupportFragment;
-import androidx.leanback.widget.HeaderItem;
-import androidx.leanback.widget.VerticalGridView;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.MultiTransformation;
@@ -85,6 +83,12 @@ final class ReTubeSidebar {
     private FrameLayout mSearch;
     private ImageView mSearchIcon;
     private String mShownAvatarUrl = "";
+    private ViewSource mFirstSection;
+
+    /** Gives the sidebar's first section button (Down from search) */
+    interface ViewSource {
+        View get();
+    }
 
     private final MediaServiceManager.AccountChangeListener mAccountListener;
 
@@ -351,7 +355,7 @@ final class ReTubeSidebar {
                 mSearch.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                closeSidebar();
+                focusContent();
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -371,10 +375,13 @@ final class ReTubeSidebar {
                 mAvatarFrame.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
-                focusSections();
+                View first = mFirstSection != null ? mFirstSection.get() : null;
+                if (first != null) {
+                    first.requestFocus();
+                }
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                closeSidebar();
+                focusContent();
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 return true;
@@ -388,59 +395,20 @@ final class ReTubeSidebar {
                 || keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
     }
 
-    boolean hasFocus() {
-        return mChrome != null && mChrome.hasFocus();
+    void setFirstSection(ViewSource firstSection) {
+        mFirstSection = firstSection;
     }
 
-    /** Up from the first section icon goes to search */
-    void hookSections() {
-        VerticalGridView grid = getSectionsGrid();
-
-        if (grid == null || grid.getTag(R.id.retube_rail) != null) {
-            return;
-        }
-
-        grid.setTag(R.id.retube_rail, Boolean.TRUE);
-        grid.setOnKeyInterceptListener(event -> {
-            if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && grid.getSelectedPosition() <= 0 && grid.hasFocus()) {
-                if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                    mSearch.requestFocus();
-                }
-                return true;
-            }
-            return false;
-        });
+    View getSearchButton() {
+        return mSearch;
     }
 
-    private void focusSections() {
-        if (!mFragment.isShowingHeaders()) {
-            mFragment.startHeadersTransition(true);
-        }
-
-        VerticalGridView grid = getSectionsGrid();
-
-        if (grid != null) {
-            grid.requestFocus();
-        }
+    boolean isChrome(View view) {
+        return view != null && view == mChrome;
     }
 
-    /** Right from the profile picture or search: back to the videos */
-    private void closeSidebar() {
-        if (mFragment.isShowingHeaders() && !mFragment.isInHeadersTransition()) {
-            mFragment.startHeadersTransition(false);
-        } else {
-            focusContent();
-        }
-    }
-
-    /** After the sidebar closes, make sure focus isn't left on the profile picture or search */
-    void onSidebarClosed() {
-        if (hasFocus()) {
-            focusContent();
-        }
-    }
-
-    private void focusContent() {
+    /** Back to the videos (the last focused one) */
+    void focusContent() {
         View content = mRoot.findViewById(R.id.scale_frame);
 
         if (content != null) {
@@ -448,91 +416,13 @@ final class ReTubeSidebar {
         }
     }
 
-    VerticalGridView getSectionsGrid() {
-        HeadersSupportFragment headers = mFragment.getHeadersSupportFragment();
-        return headers != null ? headers.getVerticalGridView() : null;
-    }
-
-    // ---------------------------------------------------------------- section icons
-
-    /**
-     * Lays SmartTube's sidebar out like the PSD: buttons 30dp, 40dp apart from Home at 177.5dp,
-     * Settings pinned to 495dp, nothing scrolls. Called after every layout pass (cheap: only
-     * touches views when something is off).
-     */
-    void layoutSections(int selected) {
+    /** SmartTube's own sidebar stays closed and invisible: the ReTube buttons replace it */
+    void hideLeanbackSidebar() {
         HeadersSupportFragment headers = mFragment.getHeadersSupportFragment();
         View headersView = headers != null ? headers.getView() : null;
-        VerticalGridView grid = getSectionsGrid();
 
-        if (headersView == null || grid == null) {
-            return;
-        }
-
-        View fade = headersView.findViewById(R.id.fade_out_edge);
-        if (fade != null && fade.getVisibility() != View.GONE) {
-            fade.setVisibility(View.GONE);
-        }
-
-        if (grid.getWindowAlignment() != VerticalGridView.WINDOW_ALIGN_BOTH_EDGE) {
-            grid.setWindowAlignment(VerticalGridView.WINDOW_ALIGN_BOTH_EDGE);
-        }
-
-        int side = (dp(WIDTH_DP) - dp(BUTTON_DP)) / 2;
-        int top = dp(FIRST_TOP_DP);
-
-        if (grid.getPaddingTop() != top || grid.getPaddingLeft() != side) {
-            grid.setPadding(side, top, side, dp(20f));
-            grid.setClipToPadding(false);
-        }
-
-        int spacing = dp(STEP_DP) - dp(BUTTON_DP);
-        if (grid.getVerticalSpacing() != spacing) {
-            grid.setVerticalSpacing(spacing);
-        }
-
-        hookSections();
-
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View child = grid.getChildAt(i);
-            int position = grid.getChildAdapterPosition(child);
-            View header = child instanceof ViewGroup && ((ViewGroup) child).getChildCount() > 0
-                    ? ((ViewGroup) child).getChildAt(0) : child;
-            long id = getHeaderId(grid, child);
-
-            if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
-                int margin = 0;
-
-                if (id == MediaGroup.TYPE_SETTINGS && position >= 0) {
-                    margin = Math.max(0, dp(SETTINGS_TOP_DP) - (top + position * dp(STEP_DP)));
-                }
-
-                if (params.topMargin != margin || params.width != dp(BUTTON_DP) || params.height != dp(BUTTON_DP)) {
-                    params.topMargin = margin;
-                    params.width = dp(BUTTON_DP);
-                    params.height = dp(BUTTON_DP);
-                    child.setLayoutParams(params);
-                }
-            }
-
-            boolean current = position == selected;
-            if (!Boolean.valueOf(current).equals(header.getTag(R.id.retube_current))) {
-                header.setTag(R.id.retube_current, current);
-                updateHeader(header);
-            }
-        }
-    }
-
-    private static long getHeaderId(VerticalGridView grid, View child) {
-        try {
-            Object holder = grid.getChildViewHolder(child);
-            Object item = holder instanceof androidx.leanback.widget.ItemBridgeAdapter.ViewHolder
-                    ? ((androidx.leanback.widget.ItemBridgeAdapter.ViewHolder) holder).getItem() : null;
-            HeaderItem header = item instanceof androidx.leanback.widget.Row ? ((androidx.leanback.widget.Row) item).getHeaderItem() : null;
-            return header != null ? header.getId() : -1;
-        } catch (Exception e) {
-            return -1;
+        if (headersView != null && headersView.getVisibility() != View.INVISIBLE) {
+            headersView.setVisibility(View.INVISIBLE);
         }
     }
 
