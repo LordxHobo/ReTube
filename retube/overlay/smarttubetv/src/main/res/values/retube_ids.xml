@@ -11,4 +11,6 @@
     <item type="id" name="retube_player_title_text"/>
     <item type="id" name="retube_player_meta_text"/>
     <item type="id" name="retube_more_action"/>
+    <item type="id" name="retube_back_action"/>
+    <item type="id" name="retube_forward_action"/>
 </resources>

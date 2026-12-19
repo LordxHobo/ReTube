@@ -993,27 +993,29 @@ index c6a1bb6..11d6732 100644
      }
  
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
-index e6e96f1..25c4617 100644
+index e6e96f1..9b88405 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
-@@ -88,6 +88,9 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -88,6 +88,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
      private final PlayerTweaksData mPlayerTweaksData;
      private final GeneralData mGeneralData;
      private int mPreviousAction = KeyEvent.ACTION_UP;
 +    // ReTube style: the ⋯ button, and a flag used to read SmartTube's own button list
 +    private final Action mReTubeMore;
++    private final Action mReTubeBack;
++    private final Action mReTubeForward;
 +    private boolean mReTubeCollecting;
  
      public VideoPlayerGlue(
              Context context,
-@@ -134,15 +137,28 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -134,15 +139,28 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          putAction(new RotateAction(context));
          putAction(new FlipAction(context));
          putAction(new SoundOffAction(context));
 +
-+        // ReTube style. Back/forward 30s are only buttons: SmartTube's remote key handling stays as it is.
-+        mRewindAction.removeKeyCode(KeyEvent.KEYCODE_MEDIA_REWIND);
-+        mFastForwardAction.removeKeyCode(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD);
++        // ReTube style. Back/forward 30s are buttons only (no remote keys), so SmartTube's key handling stays as it is.
++        mReTubeBack = com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.createSeekAction(context, false);
++        mReTubeForward = com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.createSeekAction(context, true);
 +        mReTubeMore = com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.createMoreAction(context);
 +        com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.setGlue(this);
      }
@@ -1022,9 +1024,9 @@ index e6e96f1..25c4617 100644
      protected void onCreatePrimaryActions(ArrayObjectAdapter adapter) {
 +        if (!mReTubeCollecting && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext())) {
 +            // ReTube bar, middle: back 30s, play/pause, forward 30s
-+            adapter.add(mRewindAction);
++            adapter.add(mReTubeBack);
 +            super.onCreatePrimaryActions(adapter);
-+            adapter.add(mFastForwardAction);
++            adapter.add(mReTubeForward);
 +            return;
 +        }
          // Order matters, super.onCreatePrimaryActions() will create the play / pause action.
@@ -1036,7 +1038,7 @@ index e6e96f1..25c4617 100644
              super.onCreatePrimaryActions(adapter);
          }
  
-@@ -200,6 +216,17 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -200,6 +218,17 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          // Does nothing
          super.onCreateSecondaryActions(adapter);
  
@@ -1054,7 +1056,7 @@ index e6e96f1..25c4617 100644
          // MAX: 7 items. But with custom modification it supports more.
          // Origin: {@link androidx.leanback.widget.ControlBarPresenter#MAX_CONTROLS}
          // Custom mod: {@link com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.playerglue.ControlBarPresenter#MAX_CONTROLS}
-@@ -295,7 +322,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -295,7 +324,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
              return;
          }
  
@@ -1063,7 +1065,7 @@ index e6e96f1..25c4617 100644
          newPosition = (newPosition < 0) ? 0 : newPosition;
          getPlayerAdapter().seekTo(newPosition);
      }
-@@ -303,7 +330,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -303,7 +332,7 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
      /** Skips forward 10 seconds. */
      public void fastForward() {
          if (!isSeekBlocked() && getDuration() > -1) {
@@ -1072,7 +1074,7 @@ index e6e96f1..25c4617 100644
              newPosition = Math.min(newPosition, getDuration());
              getPlayerAdapter().seekTo(newPosition);
          }
-@@ -361,6 +388,16 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -361,6 +390,16 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          if (!handled) {
              Action action = findAction(keyCode);
  
@@ -1089,7 +1091,7 @@ index e6e96f1..25c4617 100644
              handled = dispatchAction(action);
          }
  
-@@ -390,6 +427,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -390,6 +429,19 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
  
          boolean handled = false;
  
@@ -1097,11 +1099,19 @@ index e6e96f1..25c4617 100644
 +            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.showMore(getContext(), this, getReTubeMoreActions());
 +            return true;
 +        }
++        if (action == mReTubeBack) {
++            rewind();
++            return true;
++        }
++        if (action == mReTubeForward) {
++            fastForward();
++            return true;
++        }
 +
          // Primary actions are handled manually.
          if (action == mRewindAction) {
              rewind();
-@@ -572,6 +614,48 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -572,6 +624,48 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          Log.d(TAG, "On attached to host");
      }
  

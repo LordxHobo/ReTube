@@ -268,6 +268,12 @@ public final class ReTubePlayer {
             return ((PlaybackControlsRow.PlayPauseAction) action).getIndex() == PlaybackControlsRow.PlayPauseAction.INDEX_PAUSE
                     ? ReTubeIcon.PAUSE : ReTubeIcon.PLAY;
         }
+        if (action.getId() == R.id.retube_back_action) {
+            return ReTubeIcon.REWIND;
+        }
+        if (action.getId() == R.id.retube_forward_action) {
+            return ReTubeIcon.FORWARD;
+        }
         if (action instanceof PlaybackControlsRow.RewindAction) {
             return ReTubeIcon.REWIND;
         }
@@ -289,6 +295,16 @@ public final class ReTubePlayer {
             return ReTubeIcon.MORE;
         }
         return ReTubeIcon.OTHER;
+    }
+
+    /** Back / forward 30s. Own actions without remote keys (leanback's rewind/fast-forward actions carry key codes) */
+    public static Action createSeekAction(Context context, boolean forward) {
+        Action action = new Action(forward ? R.id.retube_forward_action : R.id.retube_back_action);
+        action.setLabel1(context.getString(forward ? R.string.retube_forward_30 : R.string.retube_back_30));
+        int width = dp(context, 22);
+        int height = dp(context, 20);
+        action.setIcon(new ReTubeIcon(forward ? ReTubeIcon.FORWARD : ReTubeIcon.REWIND, Color.WHITE, 0, null, width, height));
+        return action;
     }
 
     /** The ⋯ button */
