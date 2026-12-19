@@ -602,7 +602,7 @@ public final class ReTubePlayer {
     public static void styleCard(TextView title, boolean selected) {
         Context context = title.getContext();
         title.setTypeface(ReTubeSidebar.font(context, R.font.retube_saira_extrabold, Typeface.BOLD));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 9f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
         title.setAllCaps(true);
         title.setTextColor(selected ? RED : Color.WHITE);
         ReTubeHome.letterSpacing(title, 0.02f);
@@ -614,10 +614,12 @@ public final class ReTubePlayer {
         if (card == null) {
             return;
         }
-        card.setBackgroundColor(Color.TRANSPARENT);
+        // Dark card so the title stays readable over any video
+        card.setBackground(ReTubeHome.rounded(0xE6161616, dp(context, 7)));
         View info = card.findViewById(R.id.info_field);
         if (info != null) {
             info.setBackgroundColor(Color.TRANSPARENT);
+            info.setPadding(dp(context, 8), dp(context, 7), dp(context, 8), dp(context, 8));
         }
         View content = card.findViewById(R.id.content_text);
         if (content != null) {
@@ -635,6 +637,11 @@ public final class ReTubePlayer {
                 image.setPadding(0, 0, 0, 0);
             }
         }
+    }
+
+    /** Up next cards: bigger than the design's 284 x 159 px so they read well from the couch */
+    public static android.util.Pair<Integer, Integer> cardDimens(Context context) {
+        return new android.util.Pair<>(dp(context, 180), dp(context, 101));
     }
 
     static int dp(Context context, float value) {

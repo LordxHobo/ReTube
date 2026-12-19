@@ -133,8 +133,8 @@ public final class ReTubeTheme {
 
     /** ReTube style: cards are 284 x 159 px (PSD), whatever SmartTube's card size setting says */
     public static android.util.Pair<Integer, Integer> getCardDimens(Context context) {
-        if (intAttr(context, R.attr.retubeNav, 0) != 3 && !ReTubePlayer.isOn(context)) {
-            return null;
+        if (intAttr(context, R.attr.retubeNav, 0) != 3) {
+            return ReTubePlayer.isOn(context) ? ReTubePlayer.cardDimens(context) : null;
         }
         return new android.util.Pair<>(ReTubeSidebar.dp(context, 142f), ReTubeSidebar.dp(context, 79.5f));
     }
