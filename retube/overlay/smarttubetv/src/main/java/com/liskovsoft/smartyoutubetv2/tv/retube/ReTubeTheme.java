@@ -70,14 +70,55 @@ public final class ReTubeTheme {
             card = card.getParent() instanceof android.view.View ? (android.view.View) card.getParent() : null;
         }
         if (card != null) {
+            // No card box: the thumbnail and text sit straight on the background (PSD)
+            card.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            android.view.View info = card.findViewById(R.id.info_field);
+            if (info != null) {
+                info.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            }
+
             final android.widget.ImageView image = ((androidx.leanback.widget.ImageCardView) card).getMainImageView();
-            if (image != null) {
+            // Only in Home's rows: grid pages already zoom the focused card (SmartTube's grid zoom)
+            boolean inRow = false;
+            for (android.view.ViewParent p = card.getParent(); p != null; p = p.getParent()) {
+                if (p instanceof androidx.leanback.widget.HorizontalGridView) {
+                    inRow = true;
+                    break;
+                }
+            }
+            if (image != null && inRow) {
                 float scale = selected ? 1.215f : 1f;
                 image.setPivotX(image.getWidth() / 2f);
                 image.setPivotY(image.getHeight());
                 image.animate().scaleX(scale).scaleY(scale).setDuration(150).start();
             }
         }
+    }
+
+    /**
+     * ReTube style: as many 284 px columns (45 px apart) as fit next to the sidebar, so grid
+     * pages (Subscriptions, History...) use the full width. Null for other styles/card types.
+     */
+    public static Integer getGridColumns(Context context, int cardWidthResId) {
+        if (intAttr(context, R.attr.retubeNav, 0) != 3 || cardWidthResId != R.dimen.card_width) {
+            return null;
+        }
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        float widthDp = Math.max(metrics.widthPixels, metrics.heightPixels) / metrics.density;
+        float available = widthDp - ReTubeSidebar.WIDTH_DP - 2 * 25f; // sidebar + side padding
+        return Math.max(1, (int) ((available + 22.5f) / (142f + 22.5f)));
+    }
+
+    /** ReTube style grids: PSD spacing (45 px) and cards starting 176 px from the screen edge */
+    public static void styleGrid(android.view.View gridView) {
+        if (!(gridView instanceof androidx.leanback.widget.VerticalGridView)
+                || intAttr(gridView.getContext(), R.attr.retubeNav, 0) != 3) {
+            return;
+        }
+        androidx.leanback.widget.VerticalGridView grid = (androidx.leanback.widget.VerticalGridView) gridView;
+        Context context = grid.getContext();
+        grid.setHorizontalSpacing(ReTubeSidebar.dp(context, 22.5f));
+        grid.setPadding(ReTubeSidebar.dp(context, 25f), grid.getPaddingTop(), ReTubeSidebar.dp(context, 25f), grid.getPaddingBottom());
     }
 
     /** ReTube style: cards are 284 x 159 px (PSD), whatever SmartTube's card size setting says */

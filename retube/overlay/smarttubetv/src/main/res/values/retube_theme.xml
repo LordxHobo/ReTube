@@ -281,8 +281,8 @@
         <item name="brandColor">@android:color/transparent</item>
         <item name="brandAccentColor">@color/retube_style_red</item>
         <item name="shelfBackground">@color/retube_style_bg</item>
-        <item name="cardDefaultBackground">@color/retube_style_bg</item>
-        <item name="cardSelectedBackground">@color/retube_style_bg</item>
+        <item name="cardDefaultBackground">@android:color/transparent</item>
+        <item name="cardSelectedBackground">@android:color/transparent</item>
         <item name="cardDefaultTextColor">@color/retube_style_text</item>
         <item name="cardSelectedTextColor">@color/retube_style_red</item>
         <item name="cardContentTextColor">@color/retube_style_text</item>
