@@ -19,6 +19,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
+import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.lang.ref.WeakReference;
 
@@ -46,15 +47,21 @@ public final class ReTubeBackdrop {
         int top = ReTubeSidebar.dp(mContext, 380f);
 
         mImage = new ImageView(mContext);
+        mImage.setId(R.id.retube_backdrop);
+        mImage.setTag(R.id.retube_backdrop, this);
         mImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        mImage.setAlpha(0.75f);
+        mImage.setAlpha(0.8f);
         mImage.setFocusable(false);
+        // A bit more colour, like the glow in the design (averaging in the blur greys it out)
+        android.graphics.ColorMatrix saturation = new android.graphics.ColorMatrix();
+        saturation.setSaturation(1.6f);
+        mImage.setColorFilter(new android.graphics.ColorMatrixColorFilter(saturation));
 
         // Darkens towards the bottom: 15% -> 55% at 130 dp -> solid at 280 dp
         View fade = new View(mContext);
         fade.setFocusable(false);
         GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x000F0F0F, 0x400F0F0F, 0xB30F0F0F, 0xFF0F0F0F});
+                new int[]{0x000F0F0F, 0x200F0F0F, 0x990F0F0F, 0xFF0F0F0F});
         fade.setBackground(gradient);
 
         FrameLayout.LayoutParams imageParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, top);
@@ -75,14 +82,43 @@ public final class ReTubeBackdrop {
 
     /** Called when a video card gets focus (rows, grids and Continue watching) */
     public static void onVideoSelected(Context context, Video video) {
+        if (video == null) {
+            return;
+        }
+
         ReTubeBackdrop backdrop = sCurrent.get();
 
-        if (backdrop == null || video == null || !androidx.core.view.ViewCompat.isAttachedToWindow(backdrop.mImage)) {
+        if (backdrop == null || !androidx.core.view.ViewCompat.isAttachedToWindow(backdrop.mImage)) {
+            backdrop = find(context);
+        }
+
+        if (backdrop == null) {
             return;
         }
 
         String url = video.cardImageUrl != null ? video.cardImageUrl : video.bgImageUrl;
         backdrop.show(url);
+    }
+
+    /** The backdrop on screen in this activity (in case the remembered one belongs to an older screen) */
+    private static ReTubeBackdrop find(Context context) {
+        while (context instanceof android.content.ContextWrapper && !(context instanceof android.app.Activity)) {
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+
+        if (!(context instanceof android.app.Activity)) {
+            return null;
+        }
+
+        View image = ((android.app.Activity) context).findViewById(R.id.retube_backdrop);
+        Object backdrop = image != null ? image.getTag(R.id.retube_backdrop) : null;
+
+        if (backdrop instanceof ReTubeBackdrop) {
+            sCurrent = new WeakReference<>((ReTubeBackdrop) backdrop);
+            return (ReTubeBackdrop) backdrop;
+        }
+
+        return null;
     }
 
     private void show(String url) {
@@ -103,7 +139,7 @@ public final class ReTubeBackdrop {
         }
 
         try {
-            Glide.with(mContext)
+            Glide.with(mImage)
                     .asBitmap()
                     .load(url)
                     .into(new SimpleTarget<Bitmap>(SMALL_WIDTH, SMALL_HEIGHT) {

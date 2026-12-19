@@ -5,4 +5,5 @@
     <item type="id" name="retube_current"/>
     <item type="id" name="retube_view_all"/>
     <item type="id" name="retube_row_title"/>
+    <item type="id" name="retube_backdrop"/>
 </resources>
