@@ -404,6 +404,40 @@ public final class ReTubePlayer {
         return bar != null && sSeekBars.containsKey(bar);
     }
 
+    // Seek steps: a single press moves 1 s, for finding an exact spot.
+    // Holding the button moves 10 s per step, and speeds up the longer it's held:
+    // 20 s steps after 2 s held, 30 s after 4 s, 60 s after 6 s. Letting go goes back to 1 s presses.
+    private static final long TAP_STEP_MS = 1_000;
+    private static final long HOLD_STEP_MS = 10_000;
+    private static long sHoldStartMs;
+    private static boolean sHolding;
+
+    public static void onSeekKey(android.view.KeyEvent event) {
+        if (event.getRepeatCount() == 0) {
+            sHoldStartMs = event.getEventTime();
+            sHolding = false;
+        } else {
+            sHolding = true;
+        }
+    }
+
+    public static long seekStep(long settingMs) {
+        if (!sHolding) {
+            return TAP_STEP_MS;
+        }
+        long held = android.os.SystemClock.uptimeMillis() - sHoldStartMs;
+        if (held >= 6_000) {
+            return HOLD_STEP_MS * 6;
+        }
+        if (held >= 4_000) {
+            return HOLD_STEP_MS * 3;
+        }
+        if (held >= 2_000) {
+            return HOLD_STEP_MS * 2;
+        }
+        return HOLD_STEP_MS;
+    }
+
     public static void onSeekStart(View bar, long positionMs, long totalMs) {
         ReTubeOptions.sInSeek = true;
         SeekState state = sSeekBars.get(bar);

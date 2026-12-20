@@ -1301,7 +1301,7 @@ index 0e6654a..8151a63 100644
  
                      private void fixOverlappedTitle(ViewHolder viewHolder) {
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
-index f3c50ed..11d3fef 100644
+index f3c50ed..b0f37e8 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
 @@ -219,6 +219,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
@@ -1320,7 +1320,33 @@ index f3c50ed..11d3fef 100644
              mSeekClient.onSeekPositionChanged(newPos);
          }
  
-@@ -586,6 +588,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -290,6 +292,9 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+          * By increasing seek speed by 1.5 every 1 second.
+          */
+         long calculateSeekIncrement() {
++            if (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(mProgressBar.getContext())) {
++                return com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.seekStep(mPlayerData.getSeekIncrementMs());
++            }
+             if (mSeekIncrementMs == -1) {
+                 mSeekStartTimeMs = System.currentTimeMillis();
+                 mSeekIncrementMs = mPlayerData.getSeekIncrementMs();
+@@ -478,6 +483,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+                         case KeyEvent.KEYCODE_MEDIA_REWIND:
+                             if (keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
+                                 setControlsMode(CONTROLS_MODE_COMPACT);
++                                com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekKey(keyEvent);
+                                 onBackward();
+                             } else {
+                                 // MOD: resume immediately after seeking
+@@ -494,6 +500,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+                         case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                             if (keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
+                                 setControlsMode(CONTROLS_MODE_COMPACT);
++                                com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onSeekKey(keyEvent);
+                                 onForward();
+                             } else {
+                                 // MOD: resume immediately after seeking
+@@ -586,6 +593,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
              }
              mInSeek = true;
              mSeekClient.onSeekStarted();
@@ -1328,7 +1354,7 @@ index f3c50ed..11d3fef 100644
              mSeekDataProvider = mSeekClient.getPlaybackSeekDataProvider();
              mPositions = mSeekDataProvider != null ? mSeekDataProvider.getSeekPositions() : null;
              if (mPositions != null) {
-@@ -611,6 +614,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -611,6 +619,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
              }
              mInSeek = false;
              mSeekClient.onSeekFinished(cancelled);
@@ -1336,7 +1362,7 @@ index f3c50ed..11d3fef 100644
              if (mSeekDataProvider != null) {
                  mSeekDataProvider.reset();
              }
-@@ -744,6 +748,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -744,6 +753,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
                  }
                  mProgressBar.setProgress((int) progressRatio);
              }
@@ -1344,7 +1370,7 @@ index f3c50ed..11d3fef 100644
          }
  
          void setBufferedPosition(long progressMs) {
-@@ -782,6 +787,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -782,6 +792,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
          }
  
          void setQualityInfo(String content) {
@@ -1352,7 +1378,7 @@ index f3c50ed..11d3fef 100644
              if (content != null) {
                  if (mPlayerData.isQualityInfoEnabled()) {
                      mQualityInfo.setText(content);
-@@ -1038,7 +1044,8 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -1038,7 +1049,8 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
      @Override
      protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
          View v = LayoutInflater.from(parent.getContext()).inflate(
@@ -1362,7 +1388,7 @@ index f3c50ed..11d3fef 100644
          ViewHolder vh = new ViewHolder(v, mDescriptionPresenter);
          initRow(vh);
          return vh;
-@@ -1057,6 +1064,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
+@@ -1057,6 +1069,11 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
          vh.mSecondaryControlsVh = (ControlBarPresenter.ViewHolder) mSecondaryControlsPresenter
                  .onCreateViewHolder(vh.mSecondaryControlsDock);
          vh.mSecondaryControlsDock.addView(vh.mSecondaryControlsVh.view);
