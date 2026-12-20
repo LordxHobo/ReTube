@@ -17,20 +17,20 @@
     <style name="ReTube.Player" parent="" />
     <style name="ReTube.Player.Time">
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">11dp</item>
+        <item name="android:textSize">13dp</item>
         <item name="android:includeFontPadding">false</item>
     </style>
     <style name="ReTube.Player.Time.Small">
         <item name="android:textColor">#BBBBBB</item>
-        <item name="android:textSize">8.5dp</item>
+        <item name="android:textSize">10dp</item>
     </style>
     <style name="ReTube.Player.Pill">
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">10dp</item>
+        <item name="android:textSize">12dp</item>
         <item name="android:gravity">center</item>
         <item name="android:includeFontPadding">false</item>
-        <item name="android:paddingStart">5.5dp</item>
-        <item name="android:paddingEnd">5.5dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
     </style>

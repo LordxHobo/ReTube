@@ -55,6 +55,8 @@ import java.util.Set;
 public final class ReTubeSearch {
     private static final float PREVIEW_WIDTH_DP = 380f;   // 760 px
     private static final long PLAYER_DELAY_MS = 1_500;
+    private static final float PREVIEW_TOP_DP = 190f;      // under the suggestions
+    private static final float PREVIEW_RAISED_TOP_DP = 100f; // just under the search bar
     private static final int ROWS_PER_PAGE_END = 4;       // load more when this close to the end
 
     private static WeakReference<Preview> sPreview = new WeakReference<>(null);
@@ -515,6 +517,7 @@ public final class ReTubeSearch {
         Preview preview = sPreview.get();
         if (preview != null) {
             preview.show(video);
+            preview.raise(preview.indexOf(video) >= 1); // moves up once you scroll down the results
         }
         ReTubeBackdrop.onVideoSelected(context, video);
 
@@ -541,7 +544,8 @@ public final class ReTubeSearch {
         if (results != null && results.getLayoutParams() != null) {
             android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
             ViewGroup.LayoutParams params = results.getLayoutParams();
-            params.width = Math.max(metrics.widthPixels, metrics.heightPixels) - dp(context, PREVIEW_WIDTH_DP + 50f + ReTubeSidebar.WIDTH_DP);
+            // Full width, so the suggestions run across; the other rows keep clear of the preview (keepClearOfPreview)
+            params.width = Math.max(metrics.widthPixels, metrics.heightPixels) - dp(context, ReTubeSidebar.WIDTH_DP);
             results.setLayoutParams(params);
         }
 
@@ -551,8 +555,16 @@ public final class ReTubeSearch {
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(dp(context, PREVIEW_WIDTH_DP), ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.END | Gravity.TOP);
         params.rightMargin = dp(context, 25f);
-        params.topMargin = dp(context, 100f); // under the search bar
+        params.topMargin = dp(context, PREVIEW_TOP_DP); // under the suggestions; moves up once you scroll the results
         root.addView(preview, params);
+
+        keepClearOfPreview(root);
+        // Back up to the suggestions, filters or search bar: the preview moves back down
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+            if (newFocus != null && findParent(newFocus, VideoRowView.class) == null) {
+                preview.raise(false);
+            }
+        });
 
         // The filters row replaces SmartTube's search settings button
         View settings = root.findViewById(R.id.search_settings_orb);
@@ -584,10 +596,19 @@ public final class ReTubeSearch {
         int inset = dp(context, 4f);
 
         items.setBackground(ReTubeHome.rounded(Color.BLACK, dp(context, 40f)));
+        // Centred on the screen right of the sidebar
+        View bar = root.findViewById(R.id.lb_search_bar);
+        if (bar != null && bar.getLayoutParams() != null) {
+            ViewGroup.LayoutParams barParams = bar.getLayoutParams();
+            barParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            bar.setLayoutParams(barParams);
+            bar.setPadding(0, bar.getPaddingTop(), 0, bar.getPaddingBottom());
+        }
         android.widget.RelativeLayout.LayoutParams itemsParams = (android.widget.RelativeLayout.LayoutParams) items.getLayoutParams();
         itemsParams.removeRule(android.widget.RelativeLayout.END_OF);
         itemsParams.removeRule(android.widget.RelativeLayout.RIGHT_OF);
-        itemsParams.setMarginStart(dp(context, 25f));
+        itemsParams.setMarginStart(0);
+        itemsParams.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL);
         itemsParams.width = dp(context, 501.5f);   // 1003 px
         itemsParams.height = orb + inset * 2;
         items.setLayoutParams(itemsParams);
@@ -639,6 +660,46 @@ public final class ReTubeSearch {
             submit.setLayoutParams(params);
             submit.bringToFront();
         }
+    }
+
+    /** Every results row but the suggestions stops short of the preview panel */
+    private static void keepClearOfPreview(final ViewGroup root) {
+        final int clear = dp(root.getContext(), PREVIEW_WIDTH_DP + 50f);
+        root.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            View list = root.findViewById(R.id.container_list);
+            if (!(list instanceof androidx.recyclerview.widget.RecyclerView)) {
+                return;
+            }
+            androidx.recyclerview.widget.RecyclerView grid = (androidx.recyclerview.widget.RecyclerView) list;
+            for (int i = 0; i < grid.getChildCount(); i++) {
+                View child = grid.getChildAt(i);
+                androidx.recyclerview.widget.RecyclerView.ViewHolder holder = grid.getChildViewHolder(child);
+                Object row = holder instanceof androidx.leanback.widget.ItemBridgeAdapter.ViewHolder
+                        ? ((androidx.leanback.widget.ItemBridgeAdapter.ViewHolder) holder).getItem() : null;
+                int end = isSuggestions(row) ? 0 : clear;
+                if (child.getPaddingRight() != end) {
+                    child.setPadding(child.getPaddingLeft(), child.getPaddingTop(), end, child.getPaddingBottom());
+                }
+            }
+        });
+    }
+
+    private static boolean isSuggestions(Object row) {
+        if (!(row instanceof ListRow)) {
+            return false;
+        }
+        ObjectAdapter adapter = ((ListRow) row).getAdapter();
+        return adapter != null && adapter.size() > 0
+                && adapter.get(0) instanceof com.liskovsoft.smartyoutubetv2.common.app.models.search.vineyard.Tag;
+    }
+
+    static <T> T findParent(View view, Class<T> type) {
+        for (View v = view; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (type.isInstance(v)) {
+                return type.cast(v);
+            }
+        }
+        return null;
     }
 
     /** Search suggestions (SmartTube's tags) as ReTube pills: white text, red when focused */
@@ -926,6 +987,28 @@ public final class ReTubeSearch {
                 }
             }
             return null;
+        }
+
+        /** Moves the panel up under the search bar (true) or back under the suggestions (false) */
+        void raise(boolean raised) {
+            float target = raised ? -dp(getContext(), PREVIEW_TOP_DP - PREVIEW_RAISED_TOP_DP) : 0f;
+            if (getTranslationY() != target) {
+                animate().translationY(target).setDuration(200).start();
+            }
+        }
+
+        int indexOf(Video video) {
+            int count = 0;
+            for (int i = 0; i < mResults.size(); i++) {
+                Object row = mResults.get(i);
+                if (row instanceof VideoRow) {
+                    if (((VideoRow) row).video == video) {
+                        return count;
+                    }
+                    count++;
+                }
+            }
+            return -1;
         }
 
         boolean isNearEnd(Video video) {

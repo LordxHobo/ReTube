@@ -139,8 +139,8 @@
         <!-- Bottom row. controls_dock comes first so Down from the seek bar lands on Play. -->
         <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="20dp"
-            android:layout_marginTop="3dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="4dp"
             android:layoutDirection="ltr"
             android:clipChildren="false"
             android:clipToPadding="false"
@@ -197,7 +197,7 @@
                 <TextView
                     android:id="@+id/retube_quality_pill"
                     android:layout_width="wrap_content"
-                    android:layout_height="14dp"
+                    android:layout_height="20dp"
                     android:layout_marginStart="8dp"
                     android:text="@string/retube_quality"
                     style="@style/ReTube.Player.Pill" />
@@ -205,7 +205,7 @@
                 <TextView
                     android:id="@+id/retube_speed_pill"
                     android:layout_width="wrap_content"
-                    android:layout_height="14dp"
+                    android:layout_height="20dp"
                     android:layout_marginStart="6dp"
                     android:text="1x"
                     style="@style/ReTube.Player.Pill" />

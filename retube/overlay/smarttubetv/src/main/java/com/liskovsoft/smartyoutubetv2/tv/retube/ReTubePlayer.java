@@ -53,6 +53,10 @@ public final class ReTubePlayer {
     static final int SEEK_RED = 0xFFFF5858;
     private static final int DARK = 0x8C000000;
     public static final long SEEK_STEP_MS = 30_000;
+    // Bar buttons: bigger than the PSD's so they read from the couch
+    private static final float TRANSPORT_W_DP = 31f;
+    private static final float TRANSPORT_H_DP = 28f;
+    private static final float ROUND_DP = 24f;
 
     private static WeakReference<VideoPlayerGlue> sGlue = new WeakReference<>(null);
     private static CharSequence sTitle;
@@ -152,8 +156,8 @@ public final class ReTubePlayer {
 
     private static StateListDrawable pillBackground(Context context) {
         StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] {android.R.attr.state_focused}, ReTubeHome.rounded(RED, dp(context, 7)));
-        states.addState(new int[] {}, ReTubeHome.rounded(0x80000000, dp(context, 7)));
+        states.addState(new int[] {android.R.attr.state_focused}, ReTubeHome.rounded(RED, dp(context, 10)));
+        states.addState(new int[] {}, ReTubeHome.rounded(0x80000000, dp(context, 10)));
         return states;
     }
 
@@ -218,7 +222,7 @@ public final class ReTubePlayer {
             return defaultMargin;
         }
         boolean middle = controlBar.getParent() instanceof View && ((View) controlBar.getParent()).getId() == R.id.controls_dock;
-        return dp(controlBar.getContext(), middle ? 30 : 22);
+        return dp(controlBar.getContext(), middle ? 42 : 31);
     }
 
     /** Replaces SmartTube's round button look with the design's: red when focused */
@@ -239,19 +243,19 @@ public final class ReTubePlayer {
         int height;
         StateListDrawable states = new StateListDrawable();
         if (transport) {
-            width = dp(context, 22);
-            height = dp(context, 20);
+            width = dp(context, TRANSPORT_W_DP);
+            height = dp(context, TRANSPORT_H_DP);
             states.addState(new int[] {android.R.attr.state_focused}, new ReTubeIcon(kind, RED, 0, null, width, height));
             states.addState(new int[] {}, new ReTubeIcon(kind, Color.WHITE, 0, null, width, height));
         } else if (kind == ReTubeIcon.CC) {
-            width = dp(context, 22);
-            height = dp(context, 14);
+            width = dp(context, 31);
+            height = dp(context, 20);
             states.addState(new int[] {android.R.attr.state_focused},
                     new ReTubeIcon(kind, Color.WHITE, RED, context, width, height));
             states.addState(new int[] {},
                     new ReTubeIcon(kind, active ? RED : Color.WHITE, 0x80000000, context, width, height));
         } else {
-            width = dp(context, 17);
+            width = dp(context, ROUND_DP);
             height = width;
             states.addState(new int[] {android.R.attr.state_focused},
                     new ReTubeIcon(kind, Color.WHITE, RED, fallback, width, height));
@@ -318,8 +322,8 @@ public final class ReTubePlayer {
     public static Action createSeekAction(Context context, boolean forward) {
         Action action = new Action(forward ? R.id.retube_forward_action : R.id.retube_back_action);
         action.setLabel1(context.getString(forward ? R.string.retube_forward_30 : R.string.retube_back_30));
-        int width = dp(context, 22);
-        int height = dp(context, 20);
+        int width = dp(context, TRANSPORT_W_DP);
+        int height = dp(context, TRANSPORT_H_DP);
         action.setIcon(new ReTubeIcon(forward ? ReTubeIcon.FORWARD : ReTubeIcon.REWIND, Color.WHITE, 0, null, width, height));
         return action;
     }
@@ -328,7 +332,7 @@ public final class ReTubePlayer {
     public static Action createMoreAction(Context context) {
         Action action = new Action(R.id.retube_more_action);
         action.setLabel1(context.getString(R.string.retube_more));
-        action.setIcon(new ReTubeIcon(ReTubeIcon.MORE, Color.WHITE, DARK, null, dp(context, 17), dp(context, 17)));
+        action.setIcon(new ReTubeIcon(ReTubeIcon.MORE, Color.WHITE, DARK, null, dp(context, ROUND_DP), dp(context, ROUND_DP)));
         return action;
     }
 
