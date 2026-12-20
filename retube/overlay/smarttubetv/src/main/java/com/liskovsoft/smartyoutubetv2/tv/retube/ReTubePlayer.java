@@ -335,6 +335,7 @@ public final class ReTubePlayer {
     /** ⋯ panel: every other player button that's turned on in SmartTube, doing exactly what it does there */
     public static void showMore(Context context, final VideoPlayerGlue glue, List<Action> actions) {
         final AppDialogPresenter dialog = AppDialogPresenter.instance(context);
+        glue.onReTubeFitVideo(); // the video moves aside, as for SmartTube's own panels
         List<OptionItem> options = new ArrayList<>();
         final Handler handler = new Handler(Looper.getMainLooper());
         for (final Action action : actions) {
@@ -536,6 +537,7 @@ public final class ReTubePlayer {
         final View background = root.findViewById(R.id.playback_fragment_background);
         final View chatWrapper = root.findViewById(R.id.live_chat_wrapper);
         final View chat = root.findViewById(R.id.live_chat);
+        final View chatHeader = addLiveChatHeader(chatWrapper, chat);
         box.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
@@ -568,6 +570,9 @@ public final class ReTubePlayer {
                     if (!Boolean.valueOf(shown).equals(tag)) {
                         chatWrapper.setTag(R.id.retube_player_title, shown);
                         chatWrapper.setBackgroundColor(shown ? 0xE6161616 : Color.TRANSPARENT);
+                        if (chatHeader != null) {
+                            chatHeader.setVisibility(shown ? View.VISIBLE : View.GONE);
+                        }
                     }
                 }
                 return true;
@@ -605,6 +610,50 @@ public final class ReTubePlayer {
             }
         }
         sMeta = meta.length() > 0 ? meta.toString() : null;
+    }
+
+    /** "Live chat" header over SmartTube's live chat: chat icon, Saira, red underline (design board "Live chat") */
+    private static View addLiveChatHeader(View wrapper, View chat) {
+        if (!(wrapper instanceof LinearLayout) || chat == null || wrapper.findViewById(R.id.retube_live_chat_header) != null) {
+            return null;
+        }
+        Context context = wrapper.getContext();
+        LinearLayout column = (LinearLayout) wrapper;
+        column.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setId(R.id.retube_live_chat_header);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(context, 10), 0, dp(context, 10), 0);
+        android.graphics.drawable.LayerDrawable underline = new android.graphics.drawable.LayerDrawable(new Drawable[] {
+                new android.graphics.drawable.ColorDrawable(RED), new android.graphics.drawable.ColorDrawable(0xFF161616)});
+        underline.setLayerInset(1, 0, 0, 0, dp(context, 1));
+        header.setBackground(underline);
+        header.setVisibility(View.GONE);
+
+        ImageView icon = new ImageView(context);
+        icon.setImageDrawable(new ReTubeIcon(ReTubeIcon.COMMENTS, Color.WHITE, 0xFF161616, null, dp(context, 22), dp(context, 22)));
+        header.addView(icon, new LinearLayout.LayoutParams(dp(context, 22), dp(context, 22)));
+
+        TextView title = ReTubeHome.text(context, R.font.retube_saira_extrabold, 18, Color.WHITE);
+        title.setTypeface(ReTubeSidebar.font(context, R.font.retube_saira_extrabold, Typeface.BOLD));
+        title.setText(R.string.retube_live_chat);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        titleParams.setMarginStart(dp(context, 7));
+        header.addView(title, titleParams);
+
+        column.addView(header, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 44)));
+
+        // The chat takes the rest of the height under the header
+        if (chat.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams chatParams = (LinearLayout.LayoutParams) chat.getLayoutParams();
+            chatParams.height = 0;
+            chatParams.weight = 1;
+            chat.setLayoutParams(chatParams);
+        }
+        return header;
     }
 
     /** Title and the red channel • views • age line (SmartTube's title and subtitle) */

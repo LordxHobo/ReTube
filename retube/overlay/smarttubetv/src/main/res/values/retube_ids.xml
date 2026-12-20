@@ -13,4 +13,6 @@
     <item type="id" name="retube_more_action"/>
     <item type="id" name="retube_back_action"/>
     <item type="id" name="retube_forward_action"/>
+    <item type="id" name="retube_search_sidebar"/>
+    <item type="id" name="retube_live_chat_header"/>
 </resources>

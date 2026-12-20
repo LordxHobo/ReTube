@@ -1,18 +1,21 @@
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
-index 80ea47c..2cf2fe7 100644
+index 80ea47c..cc10768 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
-@@ -41,6 +41,9 @@ public class HQDialogController extends BasePlayerController {
+@@ -41,6 +41,12 @@ public class HQDialogController extends BasePlayerController {
          if (buttonId == R.id.lb_control_high_quality) {
              onHighQualityClicked();
          }
 +        if (buttonId == R.id.retube_quality_action) {
 +            onReTubeQualityClicked();
 +        }
++        if (buttonId == R.id.retube_fit_video_action) {
++            fitVideoIntoDialog(); // ReTube ⋯ panel: same as SmartTube's own panels
++        }
      }
  
      private void onHighQualityClicked() {
-@@ -63,6 +66,23 @@ public class HQDialogController extends BasePlayerController {
+@@ -63,6 +69,23 @@ public class HQDialogController extends BasePlayerController {
          mAppDialogPresenter.showDialog(getContext().getString(R.string.playback_settings), this::onDialogHide);
      }
  
@@ -37,7 +40,7 @@ index 80ea47c..2cf2fe7 100644
          if (getPlayer() == null) {
              return;
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
-index 8d81a5a..640f202 100644
+index 8d81a5a..8f17427 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
 @@ -730,6 +730,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
@@ -87,11 +90,17 @@ index 8d81a5a..640f202 100644
                          },
                          error -> {
                              Log.e(TAG, "updateRowsHeader error: %s", error.getMessage());
-@@ -764,6 +785,85 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
+@@ -764,6 +785,94 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
          mActions.add(updateAction);
      }
  
 +    private VideoGroup mReTubeRecommended; // ReTube style: Home's Recommended row of the current load
++    private final List<Video> mReTubeRecommendedVideos = new java.util.ArrayList<>(); // ReTube: for Recommended's VIEW ALL
++
++    /** ReTube style: the videos of Home's Recommended row (VIEW ALL opens them as a grid) */
++    public List<Video> getReTubeRecommendedVideos() {
++        return new java.util.ArrayList<>(mReTubeRecommendedVideos);
++    }
 +
 +    /**
 +     * ReTube style: all of YouTube's Home shelves (except Shorts) in one Recommended row.
@@ -112,6 +121,8 @@ index 8d81a5a..640f202 100644
 +            if (mReTubeRecommended == null) {
 +                mReTubeRecommended = VideoGroup.from(mediaGroup, section, -1);
 +                mReTubeRecommended.setTitle(getContext().getString(R.string.recommended));
++                mReTubeRecommendedVideos.clear();
++                mReTubeRecommendedVideos.addAll(mReTubeRecommended.getVideos());
 +                getView().updateSection(mReTubeRecommended);
 +                mBrowseProcessor.process(mReTubeRecommended);
 +                created = true;
@@ -120,6 +131,7 @@ index 8d81a5a..640f202 100644
 +                VideoGroup more = VideoGroup.from(mediaGroup, section, -1);
 +                more.setId(mReTubeRecommended.getId());
 +                more.setTitle(mReTubeRecommended.getTitle());
++                mReTubeRecommendedVideos.addAll(more.getVideos());
 +                getView().updateSection(more);
 +                mBrowseProcessor.process(more);
 +            }
@@ -173,6 +185,96 @@ index 8d81a5a..640f202 100644
      private void updateVideoGrid(BrowseSection section, Observable<MediaGroup> group, int column) {
          disposeActions();
  
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/ChannelUploadsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/ChannelUploadsPresenter.java
+index 77e208b..7b6568e 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/ChannelUploadsPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/ChannelUploadsPresenter.java
+@@ -42,6 +42,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+     private Video mChannel;
+     private MediaGroup mPendingGroup;
+     private VideoGroup mBaseGroup;
++    private VideoGroup mReTubeGroup; // ReTube style: a ready list of videos (Recommended's VIEW ALL)
+ 
+     public ChannelUploadsPresenter(Context context) {
+         super(context);
+@@ -81,6 +82,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+         mChannel = null;
+         mPendingGroup = null;
+         mBaseGroup = null;
++        mReTubeGroup = null;
+     }
+ 
+     @Override
+@@ -120,6 +122,10 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+ 
+         Log.d(TAG, "onScrollEnd: Group title: " + group.getTitle());
+ 
++        if (group.getMediaGroup() == null) {
++            return; // nothing more to load (e.g. a ready list)
++        }
++
+         boolean scrollInProgress = mScrollAction != null && !mScrollAction.isDisposed();
+ 
+         if (!scrollInProgress) {
+@@ -132,6 +138,22 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+         return RxHelper.isAnyActionRunning(mScrollAction, mUpdateAction);
+     }
+ 
++    /** ReTube style: show these videos as a grid (Recommended's VIEW ALL). Scrolling down loads more where YouTube has more. */
++    public void openReTubeGroup(String title, List<Video> videos) {
++        if (videos == null || videos.isEmpty()) {
++            return;
++        }
++
++        clear();
++
++        mReTubeGroup = VideoGroup.from(videos);
++        mReTubeGroup.setTitle(title);
++
++        getViewManager().startView(ChannelUploadsView.class);
++
++        refresh();
++    }
++
+     public void openChannel(Video item) {
+         // Working with uploads or playlists
+         if (item == null || (!item.hasNestedItems() && !item.hasPlaylist())) {
+@@ -183,6 +205,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+     }
+ 
+     public void setChannel(Video channel) {
++        mReTubeGroup = null;
+         mChannel = channel;
+     }
+ 
+@@ -260,6 +283,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+     }
+ 
+     public void update(MediaGroup mediaGroup) {
++        mReTubeGroup = null;
+         // The view could be running in the background
+         getViewManager().startView(ChannelUploadsView.class);
+ 
+@@ -340,6 +364,7 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+         mChannel = null;
+         mPendingGroup = null;
+         mBaseGroup = null;
++        mReTubeGroup = null;
+     }
+ 
+     public void refresh() {
+@@ -347,7 +372,10 @@ public class ChannelUploadsPresenter extends BasePresenter<ChannelUploadsView> i
+             return;
+         }
+ 
+-        if (mPendingGroup != null) {
++        if (mReTubeGroup != null) {
++            getView().clear();
++            update(mReTubeGroup);
++        } else if (mPendingGroup != null) {
+             getView().clear();
+             update(mPendingGroup);
+         } else if (mChannel != null) {
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java
 index 7346123..719920e 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/SearchPresenter.java
@@ -637,6 +739,27 @@ index 686ad7b..934174e 100644
          return GridFragmentHelper.getCardDimensPx(context, R.dimen.card_width, R.dimen.card_height, MainUIData.instance(context).getVideoGridScale());
      }
  
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/vineyard/TagPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/vineyard/TagPresenter.java
+index 3ca1ffa..2ba72a3 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/vineyard/TagPresenter.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/presenter/vineyard/TagPresenter.java
+@@ -49,10 +49,16 @@ public class TagPresenter extends LongClickPresenter {
+     }
+ 
+     private static void updateCardBackgroundColor(TagCardView view, boolean selected) {
++        if (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.styleTag(view, selected)) {
++            return; // ReTube style: pills
++        }
+         view.setBackgroundColor(selected ? sSelectedBackgroundColor : sDefaultBackgroundColor);
+     }
+ 
+     private static void updateCardTextColor(TagCardView view, boolean selected) {
++        if (com.liskovsoft.smartyoutubetv2.tv.retube.ReTubeSearch.isEnabled(view.getContext())) {
++            return; // ReTube style: set with the pill
++        }
+         view.setTextColor(selected ? sSelectedTextColor : sDefaultTextColor);
+     }
+ 
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
 index 648aa8d..1d9e29e 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/browse/BrowseFragment.java
@@ -1052,7 +1175,7 @@ index c6a1bb6..89d0012 100644
              mPlayerGlue.setVideo(video);
          }
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
-index e6e96f1..e6e9bee 100644
+index e6e96f1..9a636a1 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 @@ -88,6 +88,11 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
@@ -1170,10 +1293,15 @@ index e6e96f1..e6e9bee 100644
          // Primary actions are handled manually.
          if (action == mRewindAction) {
              rewind();
-@@ -572,6 +624,53 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
+@@ -572,6 +624,58 @@ public class VideoPlayerGlue extends MaxControlsVideoPlayerGlue<PlayerAdapter> i
          Log.d(TAG, "On attached to host");
      }
  
++    /** ReTube ⋯ panel: let the video move aside while the next panel is open (SmartTube's own behaviour) */
++    public void onReTubeFitVideo() {
++        mActionListener.onAction(R.id.retube_fit_video_action, 0);
++    }
++
 +    /** ReTube quality pill: SmartTube's video quality list on its own */
 +    public void onReTubeQualityClicked() {
 +        mActionListener.onAction(R.id.retube_quality_action, 0);

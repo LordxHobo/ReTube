@@ -2,4 +2,6 @@
 <resources>
     <!-- ReTube player: the quality pill (opens the video quality list straight away) -->
     <item type="id" name="retube_quality_action"/>
+    <!-- ReTube player: the ⋯ panel, so the video moves aside like for SmartTube's panels -->
+    <item type="id" name="retube_fit_video_action"/>
 </resources>

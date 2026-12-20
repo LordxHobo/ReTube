@@ -43,6 +43,9 @@ public final class ReTubeRows {
     private ReTubeRows() {
     }
 
+    /** Header id for Home's Recommended row (no section of its own: VIEW ALL opens a grid) */
+    static final long RECOMMENDED_ID = 9_001;
+
     /** Header id for a row: the section VIEW ALL opens, or -1 (no pill) */
     public static long headerIdFor(Context context, VideoGroup group) {
         if (context == null || group == null || group.getSection() == null
@@ -58,6 +61,9 @@ public final class ReTubeRows {
         }
         if (type == MediaGroup.TYPE_USER_PLAYLISTS || context.getString(R.string.header_playlists).equals(title)) {
             return MediaGroup.TYPE_USER_PLAYLISTS;
+        }
+        if (context.getString(R.string.recommended).equals(title)) {
+            return RECOMMENDED_ID; // VIEW ALL: a grid of the whole row
         }
 
         return -1;
@@ -171,7 +177,11 @@ public final class ReTubeRows {
             });
             pill.setOnClickListener(v -> {
                 Object section = pill.getTag();
-                if (section instanceof Long && (Long) section >= 0) {
+                if (section instanceof Long && (Long) section == RECOMMENDED_ID) {
+                    com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter.instance(context).openReTubeGroup(
+                            context.getString(R.string.recommended),
+                            BrowsePresenter.instance(context).getReTubeRecommendedVideos());
+                } else if (section instanceof Long && (Long) section >= 0) {
                     BrowsePresenter.instance(context).selectSection((int) (long) (Long) section);
                 }
             });

@@ -37,6 +37,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.SearchPresenter;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.embedplayer.EmbedPlayerView;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -53,6 +54,7 @@ import java.util.Set;
  */
 public final class ReTubeSearch {
     private static final float PREVIEW_WIDTH_DP = 380f;   // 760 px
+    private static final long PLAYER_DELAY_MS = 1_500;
     private static final int ROWS_PER_PAGE_END = 4;       // load more when this close to the end
 
     private static WeakReference<Preview> sPreview = new WeakReference<>(null);
@@ -539,7 +541,7 @@ public final class ReTubeSearch {
         if (results != null && results.getLayoutParams() != null) {
             android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
             ViewGroup.LayoutParams params = results.getLayoutParams();
-            params.width = Math.max(metrics.widthPixels, metrics.heightPixels) - dp(context, PREVIEW_WIDTH_DP + 50f);
+            params.width = Math.max(metrics.widthPixels, metrics.heightPixels) - dp(context, PREVIEW_WIDTH_DP + 50f + ReTubeSidebar.WIDTH_DP);
             results.setLayoutParams(params);
         }
 
@@ -558,6 +560,103 @@ public final class ReTubeSearch {
             settings.setVisibility(View.GONE);
         }
         sPreview = new WeakReference<>(preview);
+
+        styleSearchBar(root);
+        ReTubeSearchSidebar.attach(root);
+    }
+
+    /**
+     * Design board "Search bar": a black pill with SmartTube's submit button (magnifier) on the
+     * left and the voice button on the right, inside the pill. Same buttons, same actions.
+     */
+    private static void styleSearchBar(ViewGroup root) {
+        Context context = root.getContext();
+        View items = root.findViewById(R.id.lb_search_bar_items);
+        View speech = root.findViewById(R.id.lb_search_bar_speech_orb);
+        View submit = root.findViewById(R.id.lb_search_bar_search_orb);
+        View editor = root.findViewById(R.id.lb_search_text_editor);
+
+        if (!(items != null && items.getLayoutParams() instanceof android.widget.RelativeLayout.LayoutParams)) {
+            return;
+        }
+
+        int orb = context.getResources().getDimensionPixelSize(R.dimen.lb_search_orb_size);
+        int inset = dp(context, 4f);
+
+        items.setBackground(ReTubeHome.rounded(Color.BLACK, dp(context, 40f)));
+        android.widget.RelativeLayout.LayoutParams itemsParams = (android.widget.RelativeLayout.LayoutParams) items.getLayoutParams();
+        itemsParams.removeRule(android.widget.RelativeLayout.END_OF);
+        itemsParams.removeRule(android.widget.RelativeLayout.RIGHT_OF);
+        itemsParams.setMarginStart(dp(context, 25f));
+        itemsParams.width = dp(context, 501.5f);   // 1003 px
+        itemsParams.height = orb + inset * 2;
+        items.setLayoutParams(itemsParams);
+
+        // Text: Saira, white, with room for a button at each end
+        if (editor instanceof TextView) {
+            TextView text = (TextView) editor;
+            text.setTypeface(ReTubeSidebar.font(context, R.font.retube_saira_regular, Typeface.NORMAL));
+            text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f);
+            text.setTextColor(Color.WHITE);
+            text.setHintTextColor(0xFF8A8A8A);
+            text.setHint(R.string.retube_search_youtube);
+            if (editor.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams editorParams = (ViewGroup.MarginLayoutParams) editor.getLayoutParams();
+                editorParams.setMarginStart(submit != null ? orb + inset * 3 : dp(context, 20f));
+                editor.setLayoutParams(editorParams);
+            }
+            editor.setPaddingRelative(0, 0, speech != null ? orb + inset * 3 : 0, 0);
+        }
+
+        // Voice: dark circle inside the pill, on the right; red while listening
+        if (speech instanceof androidx.leanback.widget.SpeechOrbView
+                && speech.getLayoutParams() instanceof android.widget.RelativeLayout.LayoutParams) {
+            androidx.leanback.widget.SpeechOrbView orbView = (androidx.leanback.widget.SpeechOrbView) speech;
+            orbView.setNotListeningOrbColors(new androidx.leanback.widget.SearchOrbView.Colors(0xFF1F1F1F, ReTubeSidebar.RED, Color.WHITE));
+            orbView.setListeningOrbColors(new androidx.leanback.widget.SearchOrbView.Colors(ReTubeSidebar.RED, ReTubeSidebar.RED, Color.WHITE));
+            orbView.showNotListening();
+            android.widget.RelativeLayout.LayoutParams params = (android.widget.RelativeLayout.LayoutParams) speech.getLayoutParams();
+            params.setMarginStart(0);
+            params.addRule(android.widget.RelativeLayout.ALIGN_END, R.id.lb_search_bar_items);
+            params.setMarginEnd(inset);
+            params.addRule(android.widget.RelativeLayout.CENTER_VERTICAL);
+            speech.setLayoutParams(params);
+            speech.bringToFront();
+        }
+
+        // Submit (SmartTube's magnifier): inside the pill, on the left
+        if (submit instanceof androidx.leanback.widget.SearchOrbView
+                && submit.getLayoutParams() instanceof android.widget.RelativeLayout.LayoutParams) {
+            ((androidx.leanback.widget.SearchOrbView) submit).setOrbColors(
+                    new androidx.leanback.widget.SearchOrbView.Colors(0xFF1F1F1F, ReTubeSidebar.RED, Color.WHITE));
+            android.widget.RelativeLayout.LayoutParams params = (android.widget.RelativeLayout.LayoutParams) submit.getLayoutParams();
+            params.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_END);
+            params.removeRule(android.widget.RelativeLayout.ALIGN_PARENT_RIGHT);
+            params.setMarginEnd(0);
+            params.addRule(android.widget.RelativeLayout.ALIGN_START, R.id.lb_search_bar_items);
+            params.setMarginStart(inset);
+            params.addRule(android.widget.RelativeLayout.CENTER_VERTICAL);
+            submit.setLayoutParams(params);
+            submit.bringToFront();
+        }
+    }
+
+    /** Search suggestions (SmartTube's tags) as ReTube pills: white text, red when focused */
+    public static boolean styleTag(View card, boolean selected) {
+        Context context = card.getContext();
+        if (!isEnabled(context)) {
+            return false;
+        }
+        card.setBackground(ReTubeHome.rounded(selected ? ReTubeSidebar.RED : 0x1AFFFFFF, dp(context, 20f)));
+        View text = card.findViewById(R.id.text_tag_name);
+        if (text instanceof TextView) {
+            TextView tag = (TextView) text;
+            tag.setTextColor(Color.WHITE);
+            tag.setTypeface(ReTubeSidebar.font(context, R.font.retube_saira_semibold, Typeface.BOLD));
+            tag.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f);
+            tag.setPadding(dp(context, 12f), dp(context, 5f), dp(context, 12f), dp(context, 5f));
+        }
+        return true;
     }
 
     static final class Preview extends LinearLayout {
@@ -574,6 +673,9 @@ public final class ReTubeSearch {
         private final LinearLayout mChapters;
         private final Map<String, MediaItemMetadata> mCache = new HashMap<>();
         private final Runnable mLoad = this::loadMetadata;
+        private final Runnable mStartPlayer = this::startPlayer;
+        private final FrameLayout mThumb;
+        private EmbedPlayerView mPlayer;
         private Video mVideo;
 
         Preview(Context context, ObjectAdapter results) {
@@ -584,6 +686,7 @@ public final class ReTubeSearch {
             setVisibility(INVISIBLE);
 
             FrameLayout thumb = new FrameLayout(context);
+            mThumb = thumb;
             mImage = new ImageView(context);
             mImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
             thumb.addView(mImage, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -651,8 +754,18 @@ public final class ReTubeSearch {
         }
 
         void show(Video video) {
+            boolean same = video == mVideo;
             mVideo = video;
             setVisibility(VISIBLE);
+
+            // Muted video in the preview, once you stay on a result for a moment
+            if (!same) {
+                stopPlayer();
+                removeCallbacks(mStartPlayer);
+                if (video.videoId != null) {
+                    postDelayed(mStartPlayer, PLAYER_DELAY_MS);
+                }
+            }
 
             String url = video.bgImageUrl != null ? video.bgImageUrl : video.cardImageUrl;
             Glide.with(getContext()).load(url).into(mImage);
@@ -680,6 +793,49 @@ public final class ReTubeSearch {
                 removeCallbacks(mLoad);
                 postDelayed(mLoad, 400); // not for every result you scroll past
             }
+        }
+
+        private void startPlayer() {
+            Video video = mVideo;
+            if (video == null || video.videoId == null || getWindowVisibility() != VISIBLE) {
+                return;
+            }
+            if (mPlayer == null) {
+                mPlayer = new EmbedPlayerView(getContext());
+                mPlayer.setQuality(EmbedPlayerView.QUALITY_NORMAL);
+                mPlayer.setUseController(false);
+                mPlayer.setMute(true);
+                mPlayer.setBackgroundColor(Color.BLACK);
+                // Above the thumbnail, under the duration and the progress line
+                mThumb.addView(mPlayer, 1, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            mPlayer.openVideo(video);
+        }
+
+        private void stopPlayer() {
+            removeCallbacks(mStartPlayer);
+            if (mPlayer != null) {
+                final EmbedPlayerView player = mPlayer;
+                mPlayer = null;
+                player.setMute(true);
+                mThumb.removeView(player);
+                player.finish();
+            }
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility != VISIBLE) {
+                stopPlayer(); // a video opened, or the screen closed
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            stopPlayer();
+            super.onDetachedFromWindow();
         }
 
         private void loadMetadata() {
