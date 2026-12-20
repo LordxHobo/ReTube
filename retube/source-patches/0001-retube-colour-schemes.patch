@@ -344,7 +344,7 @@ index 7346123..719920e 100644
          AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
  
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
-index 7cf23d1..70ced70 100644
+index 7cf23d1..cd87d6c 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
 +++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
 @@ -79,7 +79,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
@@ -356,7 +356,7 @@ index 7cf23d1..70ced70 100644
                          error.getCause() != null ? error.getCause().getMessage() : error.getMessage()));
              }
          }
-@@ -95,6 +95,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
+@@ -95,8 +95,15 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
  
          mSettingsPresenter.appendSingleButton(
                  UiOptionItem.from(getContext().getString(R.string.install_update), optionItem -> {
@@ -364,9 +364,16 @@ index 7cf23d1..70ced70 100644
 +                        return;
 +                    }
                      GeneralData.instance(getContext()).setChangelog(changelog);
-                     mUpdateChecker.installUpdate();
+-                    mUpdateChecker.installUpdate();
++                    // ReTube: close the prompt first. Closing it reopens the app's previous screen, which
++                    // used to land on top of the installer (it flashed and vanished, so it took two tries).
++                    final AppUpdateChecker updateChecker = mUpdateChecker;
++                    mSettingsPresenter.closeDialog();
++                    new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(updateChecker::installUpdate, 700);
                  }, false));
-@@ -116,6 +119,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
+         mSettingsPresenter.appendStringsCategory(getContext().getString(R.string.update_changelog), createChangelogOptions(changelog));
+         //mSettingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.show_again), optionItem -> {
+@@ -116,6 +123,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
          BrowsePresenter.instance(getContext()).pinItem(getContext().getString(R.string.update_found), R.drawable.action_info, new ErrorFragmentData() {
              @Override
              public void onAction() {
