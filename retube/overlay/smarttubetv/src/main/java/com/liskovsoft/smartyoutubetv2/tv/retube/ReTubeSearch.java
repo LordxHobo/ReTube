@@ -55,7 +55,8 @@ import java.util.Set;
 public final class ReTubeSearch {
     private static final float PREVIEW_WIDTH_DP = 380f;   // 760 px
     private static final long PLAYER_DELAY_MS = 1_500;
-    private static final float PREVIEW_TOP_DP = 190f;      // under the suggestions
+    private static final float PREVIEW_TOP_DP = 158f;      // under the suggestions
+    private static final float ROWS_TOP_DP = 110f;         // results start just under the search bar
     private static final float PREVIEW_RAISED_TOP_DP = 100f; // just under the search bar
     private static final int ROWS_PER_PAGE_END = 4;       // load more when this close to the end
 
@@ -660,6 +661,11 @@ public final class ReTubeSearch {
             submit.setLayoutParams(params);
             submit.bringToFront();
         }
+    }
+
+    /** Where the results list starts (SmartTube: 147 dp, which left a big gap under the ReTube search bar) */
+    public static int rowsAlignTop(Context context, int defaultTop) {
+        return isEnabled(context) ? dp(context, ROWS_TOP_DP) : defaultTop;
     }
 
     /** Every results row but the suggestions stops short of the preview panel */
