@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string translatable="false" name="retube_hide_members_only">Hide members-only videos</string>
+    <string translatable="false" name="retube_player_options">ReTube</string>
+    <string translatable="false" name="retube_original_audio">Always original audio (no AI dubbing)</string>
+    <string translatable="false" name="retube_hide_paused">Hide controls when paused</string>
+    <string translatable="false" name="retube_update_no_space">Not enough free storage for the update: it needs about %1$d MB, %2$d MB is free. Free some space and try again.</string>
+    <string translatable="false" name="retube_clear_history_title">Turn off search history? This also deletes your saved searches.</string>
+</resources>

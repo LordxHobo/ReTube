@@ -28,6 +28,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.OptionItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.ui.UiOptionItem;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.smartyoutubetv2.tv.ui.mod.leanback.misc.SeekBar;
 import com.liskovsoft.smartyoutubetv2.tv.ui.playback.actions.TwoStateAction;
@@ -183,6 +184,20 @@ public final class ReTubePlayer {
         TextView pill = findInRow(anyInRow, R.id.retube_speed_pill);
         if (pill != null) {
             updateSpeed(pill);
+        }
+    }
+
+    /** Also drops the loading thumbnail once the position starts moving (the video is playing) */
+    public static void onPosition(View anyInRow, long positionMs) {
+        onPosition(anyInRow);
+        ImageView thumb = sLoadingThumb.get();
+        if (thumb == null || thumb.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        if (sThumbFirstPos < 0) {
+            sThumbFirstPos = positionMs;
+        } else if (Math.abs(positionMs - sThumbFirstPos) > 300) {
+            hideLoadingThumb();
         }
     }
 
@@ -390,6 +405,7 @@ public final class ReTubePlayer {
     }
 
     public static void onSeekStart(View bar, long positionMs, long totalMs) {
+        ReTubeOptions.sInSeek = true;
         SeekState state = sSeekBars.get(bar);
         if (state == null) {
             return;
@@ -416,6 +432,7 @@ public final class ReTubePlayer {
     }
 
     public static void onSeekEnd(View bar) {
+        ReTubeOptions.sInSeek = false;
         SeekState state = sSeekBars.get(bar);
         if (state == null) {
             return;
@@ -538,6 +555,8 @@ public final class ReTubePlayer {
         int index = root.indexOfChild(root.findViewById(R.id.playback_controls_dock));
         root.addView(box, index >= 0 ? index : root.getChildCount(), params);
 
+        addLoadingThumb(root);
+
         final View background = root.findViewById(R.id.playback_fragment_background);
         final View chatWrapper = root.findViewById(R.id.live_chat_wrapper);
         final View chat = root.findViewById(R.id.live_chat);
@@ -589,6 +608,7 @@ public final class ReTubePlayer {
         if (!isOn(context) || video == null) {
             return;
         }
+        showLoadingThumb(video);
         CharSequence second = video.getSecondTitleFull();
         String author = video.getAuthor();
         StringBuilder meta = new StringBuilder();
@@ -740,5 +760,70 @@ public final class ReTubePlayer {
 
     static int dp(Context context, float value) {
         return ReTubeSidebar.dp(context, value);
+    }
+
+    // ------------------------------------------------------------------ loading thumbnail
+
+    private static final long THUMB_FAILSAFE_MS = 15_000;
+    private static final Handler sThumbHandler = new Handler(Looper.getMainLooper());
+    private static final Runnable sHideThumb = ReTubePlayer::hideLoadingThumb;
+    private static WeakReference<ImageView> sLoadingThumb = new WeakReference<>(null);
+    private static String sThumbVideoId;
+    private static long sThumbFirstPos = -1;
+
+    /** The video's thumbnail over the black screen until the first frames play */
+    private static void addLoadingThumb(ViewGroup root) {
+        View surfaceRoot = root.findViewById(R.id.surface_root);
+        ViewGroup parent = surfaceRoot != null && surfaceRoot.getParent() instanceof ViewGroup
+                ? (ViewGroup) surfaceRoot.getParent() : null;
+        if (parent == null) {
+            return;
+        }
+        ImageView thumb = new ImageView(root.getContext());
+        thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        thumb.setBackgroundColor(Color.BLACK);
+        thumb.setFocusable(false);
+        thumb.setVisibility(View.GONE);
+        parent.addView(thumb, parent.indexOfChild(surfaceRoot) + 1,
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        sLoadingThumb = new WeakReference<>(thumb);
+        sThumbVideoId = null;
+        ReTubeOptions.setOnPlayerReady(sHideThumb);
+    }
+
+    private static void showLoadingThumb(com.liskovsoft.smartyoutubetv2.common.app.models.data.Video video) {
+        ImageView thumb = sLoadingThumb.get();
+        if (thumb == null || video.videoId == null || video.videoId.equals(sThumbVideoId)) {
+            return;
+        }
+        sThumbVideoId = video.videoId;
+        sThumbFirstPos = -1;
+
+        String url = !TextUtils.isEmpty(video.bgImageUrl) ? video.bgImageUrl
+                : !TextUtils.isEmpty(video.cardImageUrl) ? video.cardImageUrl
+                : "https://i.ytimg.com/vi/" + video.videoId + "/hqdefault.jpg";
+        thumb.animate().cancel();
+        thumb.setAlpha(1f);
+        thumb.setImageDrawable(null);
+        thumb.setVisibility(View.VISIBLE);
+        try {
+            com.bumptech.glide.Glide.with(thumb).load(url).into(thumb);
+        } catch (RuntimeException e) {
+            // The black background stays; the video still loads as usual
+        }
+        sThumbHandler.removeCallbacks(sHideThumb);
+        sThumbHandler.postDelayed(sHideThumb, THUMB_FAILSAFE_MS);
+    }
+
+    private static void hideLoadingThumb() {
+        sThumbHandler.removeCallbacks(sHideThumb);
+        final ImageView thumb = sLoadingThumb.get();
+        if (thumb == null || thumb.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        thumb.animate().alpha(0f).setDuration(250).withEndAction(() -> {
+            thumb.setVisibility(View.GONE);
+            thumb.setImageDrawable(null);
+        }).start();
     }
 }

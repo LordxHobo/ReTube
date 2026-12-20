@@ -1,3 +1,16 @@
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/data/VideoGroup.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/data/VideoGroup.java
+index 54771ee..73770c3 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/data/VideoGroup.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/data/VideoGroup.java
+@@ -454,7 +454,7 @@ public class VideoGroup {
+     }
+ 
+     public void add(int idx, Video video) {
+-        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video)) {
++        if (video == null || video.isEmpty() || isChannelBlocked(video) || isWatchedSuggestion(video) || com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.isHidden(video)) {
+             return;
+         }
+ 
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
 index 80ea47c..cc10768 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/HQDialogController.java
@@ -39,6 +52,20 @@ index 80ea47c..cc10768 100644
      private void addQualityCategories() {
          if (getPlayer() == null) {
              return;
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/PlayerUIController.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/PlayerUIController.java
+index 0058f0c..f29fb91 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/PlayerUIController.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/models/playback/controllers/PlayerUIController.java
+@@ -72,7 +72,8 @@ public class PlayerUIController extends BasePlayerController {
+         }
+ 
+         // Playing the video and dialog overlay isn't shown
+-        if (getPlayer().isPlaying() && !getAppDialogPresenter().isDialogShown()) {
++        if ((getPlayer().isPlaying() || (com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.isHidePaused(getContext()) && !com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.sInSeek && !getPlayer().isLoading()))
++                && !getAppDialogPresenter().isDialogShown()) {
+             if (getPlayer().isControlsShown()) { // don't hide when suggestions is shown
+                 getPlayer().showOverlay(false);
+                 mOverlayHideTimeMs = System.currentTimeMillis();
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
 index 8d81a5a..8f17427 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/BrowsePresenter.java
@@ -316,6 +343,52 @@ index 7346123..719920e 100644
      private void showSettingsDialog() {
          AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
  
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
+index 7cf23d1..70ced70 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/dialogs/AppUpdatePresenter.java
+@@ -79,7 +79,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
+             if (AppUpdateCheckerListener.LATEST_VERSION.equals(error.getMessage())) {
+                 MessageHelpers.showMessage(getContext(), R.string.update_not_found);
+             } else {
+-                MessageHelpers.showMessage(getContext(), String.format("%s: %s", getContext().getString(R.string.update_error),
++                if (!com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.explainDownloadError(getContext())) MessageHelpers.showMessage(getContext(), String.format("%s: %s", getContext().getString(R.string.update_error),
+                         error.getCause() != null ? error.getCause().getMessage() : error.getMessage()));
+             }
+         }
+@@ -95,6 +95,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
+ 
+         mSettingsPresenter.appendSingleButton(
+                 UiOptionItem.from(getContext().getString(R.string.install_update), optionItem -> {
++                    if (!com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.checkUpdateSpace(getContext(), apkPath)) {
++                        return;
++                    }
+                     GeneralData.instance(getContext()).setChangelog(changelog);
+                     mUpdateChecker.installUpdate();
+                 }, false));
+@@ -116,6 +119,9 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
+         BrowsePresenter.instance(getContext()).pinItem(getContext().getString(R.string.update_found), R.drawable.action_info, new ErrorFragmentData() {
+             @Override
+             public void onAction() {
++                if (!com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.checkUpdateSpace(getContext(), apkPath)) {
++                    return;
++                }
+                 GeneralData.instance(getContext()).setChangelog(changelog);
+                 mUpdateChecker.installUpdate();
+             }
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/GeneralSettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/GeneralSettingsPresenter.java
+index a3c5476..b3e5776 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/GeneralSettingsPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/GeneralSettingsPresenter.java
+@@ -181,6 +181,8 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
+                 option -> mMediaServiceData.setContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL, option.isSelected()),
+                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL)));
+ 
++        options.add(com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.membersOnlyOption(getContext()));
++
+         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.hide_unwanted_content), options);
+     }
+ 
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
 index 8f7ddb0..414ad87 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/MainUISettingsPresenter.java
@@ -398,6 +471,146 @@ index 8f7ddb0..414ad87 100644
      private void appendColorScheme(AppDialogPresenter settingsPresenter) {
          List<ColorScheme> colorSchemes = mMainUIData.getColorSchemes();
  
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/PlayerSettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/PlayerSettingsPresenter.java
+index 84f3907..99ffdab 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/PlayerSettingsPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/PlayerSettingsPresenter.java
+@@ -77,6 +77,7 @@ public class PlayerSettingsPresenter extends BasePresenter<Void> {
+         appendPixelRatioCategory(settingsPresenter);
+         //appendPlayerExitCategory(settingsPresenter);
+         appendSleepTimerCategory(settingsPresenter);
++        com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.appendPlayerOptions(getContext(), settingsPresenter);
+         appendMiscCategory(settingsPresenter);
+         appendDeveloperCategory(settingsPresenter);
+ 
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/SearchSettingsPresenter.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/SearchSettingsPresenter.java
+index dfc1182..33aa81f 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/SearchSettingsPresenter.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/app/presenters/settings/SearchSettingsPresenter.java
+@@ -33,10 +33,28 @@ public class SearchSettingsPresenter extends BasePresenter<Void> {
+         appendSpeechRecognizerCategory(settingsPresenter);
+         appendMiscCategory(settingsPresenter);
+ 
++        final boolean wasHistoryDisabled = mSearchData.isSearchHistoryDisabled();
++
+         settingsPresenter.showDialog(getContext().getString(R.string.dialog_search), () -> {
+-            if (mSearchData.isSearchHistoryDisabled()) {
++            if (!mSearchData.isSearchHistoryDisabled()) {
++                return;
++            }
++
++            if (wasHistoryDisabled) {
+                 MediaServiceManager.instance().clearSearchHistory();
++                return;
+             }
++
++            // ReTube: just turned off, so confirm before deleting the saved searches
++            final Context context = getContext();
++            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
++                if (context == null) {
++                    return;
++                }
++                com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil.showConfirmationDialog(context, context.getString(R.string.retube_clear_history_title),
++                        () -> MediaServiceManager.instance().clearSearchHistory(),
++                        () -> mSearchData.setSearchHistoryDisabled(false));
++            }, 250);
+         });
+     }
+ 
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/controller/ExoPlayerController.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/controller/ExoPlayerController.java
+index 90a72de..a4ddf70 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/controller/ExoPlayerController.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/controller/ExoPlayerController.java
+@@ -373,6 +373,10 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
+             Log.d(TAG, "onPlayerStateChanged: " + TrackSelectorUtil.stateToString(playbackState));
+         }
+ 
++        if (Player.STATE_READY == playbackState) {
++            com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.onPlayerReady(); // ReTube: drop the loading thumbnail
++        }
++
+         boolean isPlayPressed = Player.STATE_READY == playbackState && playWhenReady;
+         boolean isPausePressed = Player.STATE_READY == playbackState && !playWhenReady;
+         boolean isPlaybackEnded = Player.STATE_ENDED == playbackState && playWhenReady;
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/selector/TrackSelectorManager.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/selector/TrackSelectorManager.java
+index 18183e9..ae4023a 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/selector/TrackSelectorManager.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/exoplayer/selector/TrackSelectorManager.java
+@@ -599,6 +599,28 @@ public class TrackSelectorManager implements TrackSelectorCallback {
+             return trackGroupList;
+         }
+ 
++        // ReTube: always the original audio track (no AI dubbing) when that option is on
++        if (com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.isOriginalAudio(mContext)) {
++            List<MediaTrack[]> originalTracks = new ArrayList<>();
++            for (MediaTrack[] trackGroup : trackGroupList) {
++                if (trackGroup == null) {
++                    continue;
++                }
++                List<MediaTrack> originalGroup = new ArrayList<>();
++                for (MediaTrack mediaTrack : trackGroup) {
++                    if (mediaTrack != null && mediaTrack.format != null && Helpers.contains(mediaTrack.format.language, DEFAULT_LANGUAGE)) {
++                        originalGroup.add(mediaTrack);
++                    }
++                }
++                if (!originalGroup.isEmpty()) {
++                    originalTracks.add(originalGroup.toArray(new MediaTrack[0]));
++                }
++            }
++            if (!originalTracks.isEmpty()) {
++                return originalTracks.toArray(new MediaTrack[0][]);
++            }
++        }
++
+         String audioLanguage = fixLangCode(PlayerData.instance(mContext).getAudioLanguage());
+ 
+         String resultLanguage = null;
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/GDriveBackupWorker.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/GDriveBackupWorker.java
+index 049c72b..f996ae4 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/GDriveBackupWorker.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/GDriveBackupWorker.java
+@@ -117,6 +117,12 @@ public class GDriveBackupWorker extends Worker {
+             return Result.retry();
+         }
+ 
++        // ReTube: a worker left over from before "None" was picked must not back up
++        if (GeneralData.instance(getApplicationContext()).getGDriveBackupFreqDays() <= 0) {
++            cancel(getApplicationContext());
++            return Result.success();
++        }
++
+         Log.d(TAG, "Starting worker %s...", this);
+ 
+         checkedRunBackup();
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/LocalDriveBackupWorker.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/LocalDriveBackupWorker.java
+index e1bf942..220d893 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/LocalDriveBackupWorker.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/misc/LocalDriveBackupWorker.java
+@@ -84,6 +84,12 @@ public class LocalDriveBackupWorker extends Worker {
+             return Result.retry();
+         }
+ 
++        // ReTube: a worker left over from before "None" was picked must not back up
++        if (GeneralData.instance(getApplicationContext()).getLocalDriveBackupFreqDays() <= 0) {
++            cancel(getApplicationContext());
++            return Result.success();
++        }
++
+         Log.d(TAG, "Starting worker %s...", this);
+ 
+         new BackupAndRestoreManager(getApplicationContext()).backupData();
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/GeneralData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/GeneralData.java
+index d642bfb..f852652 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/GeneralData.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/GeneralData.java
+@@ -92,6 +92,7 @@ public class GeneralData implements ProfileChangeListener {
+         mPrefs = AppPrefs.instance(context);
+         mPrefs.addListener(this);
+         restoreState();
++        com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.init(context);
+     }
+ 
+     public static GeneralData instance(Context context) {
 diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
 index 8ad0b52..9eca693 100644
 --- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/MainUIData.java
@@ -479,6 +692,18 @@ index 8ad0b52..9eca693 100644
      public static class ColorScheme {
          public final int nameResId;
          public final int playerThemeResId;
+diff --git a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/PlayerData.java b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/PlayerData.java
+index b2595c4..7e866b5 100644
+--- a/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/PlayerData.java
++++ b/common/src/main/java/com/liskovsoft/smartyoutubetv2/common/prefs/PlayerData.java
+@@ -134,6 +134,7 @@ public class PlayerData extends DataChangeBase implements PlayerConstants, Profi
+         initSubtitleStyles();
+         initDefaultFormats();
+         restoreState();
++        com.liskovsoft.smartyoutubetv2.common.retube.ReTubeOptions.applyPlayerDefaults(context, this);
+     }
+ 
+     public static PlayerData instance(Context context) {
 diff --git a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java b/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
 index 5bcdd84..c41147a 100644
 --- a/leanback-1.0.0/src/main/java/androidx/leanback/app/BrowseSupportFragment.java
@@ -1069,7 +1294,7 @@ index 0e6654a..8151a63 100644
  
                      private void fixOverlappedTitle(ViewHolder viewHolder) {
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
-index f3c50ed..98c49f5 100644
+index f3c50ed..11d3fef 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
 +++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/mod/leanback/playerglue/tweaks/PlaybackTransportRowPresenter.java
 @@ -219,6 +219,7 @@ public class PlaybackTransportRowPresenter extends PlaybackRowPresenter {
@@ -1108,7 +1333,7 @@ index f3c50ed..98c49f5 100644
                  }
                  mProgressBar.setProgress((int) progressRatio);
              }
-+            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onPosition(mProgressBar);
++            com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.onPosition(mProgressBar, mCurrentTimeInMs);
          }
  
          void setBufferedPosition(long progressMs) {
@@ -1187,6 +1412,41 @@ index c6a1bb6..89d0012 100644
              mPlayerGlue.setSubtitle(video.getSecondTitleFull() != null ? createSubtitle(video) : "...");
              mPlayerGlue.setVideo(video);
          }
+diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/mod/EventsOverridePlaybackFragment.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/mod/EventsOverridePlaybackFragment.java
+index 80a9eb9..dde2350 100644
+--- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/mod/EventsOverridePlaybackFragment.java
++++ b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/mod/EventsOverridePlaybackFragment.java
+@@ -31,6 +31,8 @@ public class EventsOverridePlaybackFragment extends SurfacePlaybackFragment {
+         }
+     }
+ 
++    private boolean mReTubeUpShown;
++
+     boolean onInterceptInputEvent(InputEvent event) {
+         final boolean controlsHidden = !isControlsOverlayVisible();
+         //if (DEBUG) Log.v(TAG, "onInterceptInputEvent hidden " + controlsHidden + " " + event);
+@@ -51,6 +53,21 @@ public class EventsOverridePlaybackFragment extends SurfacePlaybackFragment {
+             return true;
+         }
+ 
++        // ReTube: Up with the controls hidden just shows them
++        if (keyCode == KeyEvent.KEYCODE_DPAD_UP && com.liskovsoft.smartyoutubetv2.tv.retube.ReTubePlayer.isOn(getContext())) {
++            if (controlsHidden && keyAction == KeyEvent.ACTION_DOWN) {
++                mReTubeUpShown = true;
++                tickle();
++                return true;
++            }
++            if (mReTubeUpShown) {
++                if (keyAction == KeyEvent.ACTION_UP) {
++                    mReTubeUpShown = false;
++                }
++                return true;
++            }
++        }
++
+         switch (keyCode) {
+             // Confirm key
+             case KeyEvent.KEYCODE_DPAD_CENTER:
 diff --git a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java b/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
 index e6e96f1..9a636a1 100644
 --- a/smarttubetv/src/main/java/com/liskovsoft/smartyoutubetv2/tv/ui/playback/other/VideoPlayerGlue.java
